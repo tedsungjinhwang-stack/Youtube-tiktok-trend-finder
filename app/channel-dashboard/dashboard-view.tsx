@@ -1239,22 +1239,32 @@ function DashRow({
                     T
                   </a>
                 )}
-                {/* 수익창출 상태 — 미확인은 칩 없이 둔다 (기존 채널 대부분이 미확인이라 칩이 소음이 된다) */}
-                {monetizationOf(c) !== 'UNKNOWN' && (
+                {/* 수익창출 상태 — 수창 전만 칩으로 보인다. 수창 완료·미확인은 칩 없이 둔다 */}
+                {isPreMonetization(c) && (
+                  <span
+                    title="수창 전 — 목록 아래 별도 그룹"
+                    className="shrink-0 rounded-md px-1.5 py-px text-[11px] font-bold"
+                    style={{ background: 'var(--chip)', color: 'var(--text-faint)' }}
+                  >
+                    {MONETIZATION_LABEL.PRE_MONETIZATION}
+                  </span>
+                )}
+                {/* 애드센스 연결 여부 — 유튜브만. 아래 애드센스 칸에 계정을 적으면 연결로 본다 */}
+                {(c.platform ?? 'YOUTUBE') === 'YOUTUBE' && (
                   <span
                     title={
-                      isPreMonetization(c)
-                        ? '수창 전 — 목록 아래 별도 그룹'
-                        : '수익창출 승인됨'
+                      c.adsense?.trim()
+                        ? `애드센스 연결 — ${c.adsense.trim()}`
+                        : '애드센스 연결 전 — 아래 애드센스 칸에 계정을 적으면 「연결」로 바뀝니다'
                     }
                     className="shrink-0 rounded-md px-1.5 py-px text-[11px] font-bold"
                     style={
-                      isPreMonetization(c)
-                        ? { background: 'var(--chip)', color: 'var(--text-faint)' }
-                        : { background: 'var(--green-bg)', color: 'var(--green)' }
+                      c.adsense?.trim()
+                        ? { background: 'var(--green-bg)', color: 'var(--green)' }
+                        : { background: 'var(--amber-bg)', color: 'var(--amber)' }
                     }
                   >
-                    {MONETIZATION_LABEL[monetizationOf(c)]}
+                    {c.adsense?.trim() ? '애드센스 연결' : '애드센스 연결 전'}
                   </span>
                 )}
                 {!c.isActive && (
