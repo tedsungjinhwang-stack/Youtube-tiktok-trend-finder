@@ -44,14 +44,12 @@ import {
 import {
   AWARD_CALENDAR,
   getAwards,
-  getEntries,
   getGolden,
   getPersons,
   getSameSeasonPast,
   getSchedule,
   getSeason,
   getSpeed,
-  getTones,
 } from '@/lib/radar/tabs';
 
 /* ── 신규 발굴 ── */
@@ -120,14 +118,8 @@ export async function radarDataAction(period: WorksPeriod): Promise<RadarData> {
   return getRadarData(period);
 }
 
-export async function entriesAction() {
-  return getEntries();
-}
 export async function personsAction() {
   return getPersons();
-}
-export async function tonesAction() {
-  return getTones();
 }
 export async function scheduleAction() {
   return getSchedule();

@@ -2,25 +2,23 @@
 
 import { useEffect, useState } from 'react';
 import { CATEGORY_LABEL, type WorkCategory } from '@/lib/radar/types';
-import type { EntryRow, GoldenRow, MiniVideo, MiniWork, PersonRow, ScheduleDay, SeasonItem, SpeedRow, ToneGroup } from '@/lib/radar/tabs';
+import type { GoldenRow, MiniVideo, MiniWork, PersonRow, ScheduleDay, SeasonItem, SpeedRow } from '@/lib/radar/tabs';
 import type { HotVideo } from '@/lib/radar/queries';
 import type { RadarData } from '@/lib/radar/types';
 import {
   awardsAction,
-  entriesAction,
   goldenAction,
   homeAction,
   personsAction,
   scheduleAction,
   seasonAction,
   speedAction,
-  tonesAction,
 } from '../actions';
 import { Chip, Empty, VideoThumb, ago, short } from './parts';
 import { AiInsight } from './insight';
 
 /**
- * 꿀통레이더 나머지 탭 — 진입 성적표 · 인물선점 · 결 지도 · 편성표 · 시즌·오픈 · 황금키워드 · 속도전 · 시상식 · 홈.
+ * 꿀통레이더 나머지 탭 — 인물선점 · 편성표 · 시즌·오픈 · 황금키워드 · 속도전 · 시상식 · 홈.
  * 데이터는 lib/radar/tabs (수집한 쇼츠 + 작품 인식 + TMDB 방영 정보 + 네이버 검색수).
  */
 
@@ -120,56 +118,6 @@ function VideoRow({ v, extra }: { v: MiniVideo; extra?: React.ReactNode }) {
 
 const card = 'card-surface theme-fade rounded-[20px] p-4';
 
-/* ───────────── 진입 성적표 ───────────── */
-
-const VERDICT: Record<EntryRow['verdict'], { label: string; tone: 'green' | 'amber' | 'red' }> = {
-  go: { label: '들어가도 됨', tone: 'green' },
-  ok: { label: '보통', tone: 'amber' },
-  weak: { label: '약함', tone: 'red' },
-};
-
-export function EntryView() {
-  const { data, err } = useLoad(entriesAction);
-  return (
-    <>
-      <Header title="진입 성적표" sub="최근 14일 안에 감시 채널에서 새로 다뤄지기 시작한 작품 — 첫 쇼츠 성적으로 지금 들어가도 되는지" />
-      {data && data.length > 0 && (
-        <AiInsight kind="entry" what="새로 다뤄지기 시작한 작품마다 지금 들어갈지·지켜볼지·피할지와 먹힌 장면, 제목 예시를 Claude가 판정합니다." />
-      )}
-      <Loading data={data} err={err} empty={(d) => d.length === 0}>
-        {(rows) => (
-          <div className="grid gap-2.5 lg:grid-cols-2">
-            {rows.map((r) => (
-              <div key={r.work.id} className={card + ' flex gap-3'}>
-                <Poster path={r.work.posterPath} title={r.work.title} w={52} />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <WorkLine w={r.work} />
-                    <Chip tone={VERDICT[r.verdict].tone}>{VERDICT[r.verdict].label}</Chip>
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] font-semibold text-muted-foreground">
-                    <span>첫 쇼츠 {ago(r.firstAt)}</span>
-                    <span className="num">
-                      쇼츠 {r.shorts} · 채널 {r.channels}
-                    </span>
-                    <span className="num">중앙 {short(r.medianViews)} · 최고 {short(r.maxViews)}</span>
-                    {r.multiple != null && <span className="num">채널 평소의 {r.multiple.toFixed(1)}배</span>}
-                  </div>
-                  <div className="space-y-1.5">
-                    {r.top.slice(0, 2).map((v) => (
-                      <VideoRow key={v.id} v={v} />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Loading>
-    </>
-  );
-}
-
 /* ───────────── 인물선점 ───────────── */
 
 export function PersonView() {
@@ -220,40 +168,6 @@ export function PersonView() {
                     {p.open.map((o) => `${o.title}${o.year ? `(${o.year})` : ''}`).join(' · ')}
                   </div>
                 )}
-              </div>
-            ))}
-          </div>
-        )}
-      </Loading>
-    </>
-  );
-}
-
-/* ───────────── 결 지도 ───────────── */
-
-export function ToneView() {
-  const { data, err } = useLoad(tonesAction);
-  return (
-    <>
-      <Header title="결 지도" sub="최근 7일 쇼츠 조회를 장르(결)별로 — 한 작품을 했으면 같은 결의 다른 작품으로 트래픽 이어가기" />
-      <Loading data={data} err={err} empty={(d) => d.length === 0}>
-        {(groups) => (
-          <div className="grid gap-2.5 lg:grid-cols-2">
-            {groups.map((g: ToneGroup) => (
-              <div key={g.genre} className={card}>
-                <div className="mb-2.5 flex items-baseline justify-between">
-                  <h3 className="text-[16px] font-extrabold">{g.label}</h3>
-                  <span className="num text-[12px] font-semibold text-muted-foreground">7일 {short(g.views)}</span>
-                </div>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {g.works.map((w) => (
-                    <div key={w.id} className="w-[76px] shrink-0">
-                      <Poster path={w.posterPath} title={w.title} w={76} />
-                      <div className="mt-1 line-clamp-2 text-[11.5px] font-bold leading-snug">{w.title}</div>
-                      <div className="num text-[11px] font-semibold text-[color:var(--text-faint)]">{short(w.views)}</div>
-                    </div>
-                  ))}
-                </div>
               </div>
             ))}
           </div>

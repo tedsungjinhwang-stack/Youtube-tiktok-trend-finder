@@ -16,7 +16,7 @@ import {
 } from '@/lib/radar/types';
 import { Pill, ago, short } from '../trends/ui';
 import { HOT_DEFAULT, HotView, type HotPreset } from './views/hot';
-import { AwardsView, EntryView, GoldenView, HomeView, PersonView, ScheduleView, SeasonView, SpeedView, ToneView } from './views/tabs';
+import { AwardsView, GoldenView, HomeView, PersonView, ScheduleView, SeasonView, SpeedView } from './views/tabs';
 import { MatchFixView, WorkAliasFix } from './views/fix';
 import { PastView } from './views/past';
 import { RankingView } from './views/ranking';
@@ -417,8 +417,6 @@ type NavItem = {
   category?: WorkCategory[];
   /** 분류 화면 아래 「이 채널팩에서 터진 쇼츠」 — TMDB 에 없는 것(유튜브 예능 등)까지 팩 기준으로 + AI 분석 */
   packs?: { folders: string[]; note: string };
-  /** 아직 안 만든 화면: 무엇을 보여줄지 · 데이터 출처 */
-  plan?: { what: string; source: string };
 };
 
 const NAV: { group: string; items: NavItem[] }[] = [
@@ -440,12 +438,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: '오늘',
     items: [
       { key: 'rising', label: '막 뜨는 작품·연관 꿀통' },
-      { key: 'tone', label: '결 지도' },
       { key: 'season', label: '시즌·오픈' },
-      { key: 'feed', label: '소재 피드' },
-      { key: 'entry', label: '진입 성적표' },
-      // 터진 영상을 24시간 기준으로 연다
-      { key: 'daily', label: '데일리 떡상쇼츠' },
       { key: 'golden', label: '황금키워드' },
     ],
   },
@@ -477,7 +470,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
         },
       },
       { key: 'awards', label: '시상식' },
-      { key: 'longform', label: '영화롱폼' },
     ],
   },
   {
@@ -498,36 +490,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { key: 'yt-travel', label: '여행쇼츠(유튜브)' },
     ],
   },
-  {
-    // 인스타 릴스 — Meta 공식 API 연결 후. 유튜브 쇼츠와 섞지 않고 따로 둔다
-    group: '쇼핑·여행 (인스타)',
-    items: [
-      {
-        key: 'ig-shopping',
-        label: '쇼핑릴스(인스타)',
-        plan: {
-          what: '쇼핑·공구 릴스 계정에서 뜨는 상품 — 상품마다 그 상품 릴스(조회순, 누르면 재생), 상품별 릴스 수·최고 조회·다루는 계정 수, 검색·쇼핑 클릭은 많은데 릴스는 적은 꿀통 상품, 연관 상품(검색광고 연관 키워드)',
-          source: '인스타 쇼핑 계정 감시 그룹 (Meta 공식 API) · 네이버 쇼핑인사이트·검색수(트렌드 탭)',
-        },
-      },
-      {
-        key: 'ig-travel',
-        label: '여행릴스(인스타)',
-        plan: {
-          what: '뜨는 숙소가 중심 — 여행 릴스의 캡션·@숙소 계정·해시태그로 숙소를 묶어 릴스 수·최고 조회·다루는 계정 수·숙소명 검색수를 보고, 꿀통 숙소(조회↑·계정↓)와 몰린 숙소를 나눈다. 숙소마다 그 숙소를 다룬 릴스(조회순)를 썸네일로 보여 주고 누르면 바로 재생. 같은 지역·같은 종류(풀빌라·오션뷰·온천·애견동반 등)의 이어서 볼 숙소, 숙소를 지역으로 모은 뜨는 여행지도 함께',
-          source: '인스타 여행 계정 감시 그룹 (Meta 공식 API) · 네이버 검색수(숙소명·여행지) · 구글 트렌드 여행 분야',
-        },
-      },
-    ],
-  },
 ];
 
 /** 터진 영상 화면을 채널팩·형식·정렬만 바꿔 쓰는 메뉴 */
 const HOT_PRESETS: Record<string, HotPreset> = {
   hot: HOT_DEFAULT,
-  daily: { title: '데일리 떡상쇼츠', subtitle: '최근 24시간 동안 조회가 가장 많이 늘어난 쇼츠', window: 24 },
-  feed: { title: '소재 피드', subtitle: '감시 채널이 올린 새 영상 흐름 (최신순) — 작품 인식이 붙은 건 작품 이름이 같이 나온다', sort: 'latest', window: 24 },
-  longform: { title: '영화롱폼', subtitle: '감시 채널의 롱폼(10분+ 포함) 영상 중 지금 뜨는 것 — 쇼츠로 옮길 거리', format: 'long', window: 24 },
   fan: { title: '팬튜브', subtitle: '아이돌·셀럽 팬 채널에서 지금 뜨는 쇼츠', folders: ['아이돌 팬튜브', '셀럽 팬튜브'], window: 6 },
   comedy: {
     title: '코미디',
@@ -543,13 +510,13 @@ const HOT_PRESETS: Record<string, HotPreset> = {
   },
   'yt-shopping': {
     title: '쇼핑쇼츠(유튜브)',
-    subtitle: '유튜브 쇼핑 쇼츠·셀럽 쇼핑 채널에서 지금 뜨는 쇼츠 — 뜨는 상품 (쇼핑릴스(인스타)는 따로)',
+    subtitle: '유튜브 쇼핑 쇼츠·셀럽 쇼핑 채널에서 지금 뜨는 쇼츠 — 뜨는 상품',
     folders: ['쇼핑 쇼츠', '셀럽 쇼핑'],
     window: 24,
   },
   'yt-travel': {
     title: '여행쇼츠(유튜브)',
-    subtitle: '유튜브 여행 채널에서 지금 뜨는 쇼츠 — 뜨는 숙소·여행지 (여행릴스(인스타)는 따로)',
+    subtitle: '유튜브 여행 채널에서 지금 뜨는 쇼츠 — 뜨는 숙소·여행지',
     folders: ['여행'],
     window: 24,
   },
@@ -576,26 +543,12 @@ function RadarNav({ view, onPick }: { view: ViewKey; onPick: (it: NavItem) => vo
                 style={active ? { background: 'var(--chip)' } : undefined}
               >
                 <span className="truncate">{it.label}</span>
-                {it.plan && <span className="shrink-0 text-[10.5px] font-semibold text-[color:var(--text-faint)]">준비</span>}
               </button>
             );
           })}
         </div>
       ))}
     </nav>
-  );
-}
-
-function PlannedView({ it }: { it: NavItem }) {
-  return (
-    <section className="card-surface theme-fade rounded-[22px] px-[22px] py-6">
-      <div className="flex items-center gap-2">
-        <h2 className="text-[20px] font-extrabold tracking-[-0.03em]">{it.label}</h2>
-        <Chip>준비 중</Chip>
-      </div>
-      <p className="mt-3 text-[14px] font-semibold leading-relaxed">{it.plan?.what}</p>
-      <p className="mt-1.5 text-[12.5px] font-semibold text-[color:var(--text-faint)]">데이터: {it.plan?.source}</p>
-    </section>
   );
 }
 
@@ -613,7 +566,7 @@ function SummaryTile({ label, value, detail }: { label: string; value: string; d
 
 /** 실제 데이터로 도는 화면 — 시안(아래 꿀통 화면)의 머리말·요약을 쓰지 않는다 */
 const REAL_VIEWS = new Set([
-  'home', 'brief', 'ranking', 'rookies', 'watchlist', 'past', 'matchfix', 'schedule', 'tone', 'season', 'entry', 'golden', 'awards', 'person', 'speed',
+  'home', 'brief', 'ranking', 'rookies', 'watchlist', 'past', 'matchfix', 'schedule', 'season', 'golden', 'awards', 'person', 'speed',
   ...Object.keys(HOT_PRESETS),
 ]);
 
@@ -696,7 +649,6 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
       setCat('all');
     }
   };
-  const showRising = view === 'rising' || !!current?.category;
   // 분류 화면 아래 채널팩 터진 쇼츠 — 화면이 바뀔 때만 새 프리셋 (매번 새 객체면 HotView 필터가 계속 초기화된다)
   const packPreset = useMemo<HotPreset | null>(
     () => (current?.packs ? { title: `${current.label} 채널팩에서 터진 쇼츠`, subtitle: current.packs.note, folders: current.packs.folders, window: 24 } : null),
@@ -718,9 +670,7 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
           </Pill>
         ))}
       </div>
-      {current?.plan ? (
-        <PlannedView it={current} />
-      ) : REAL_VIEWS.has(view) ? (
+      {REAL_VIEWS.has(view) ? (
         view === 'ranking' ? (
           <RankingView folders={folders} folderId={rankFolder} onFolder={setRankFolder} />
         ) : view === 'past' ? (
@@ -742,12 +692,8 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
           <HomeView onOpen={(k) => pick(NAV_ITEMS.find((it) => it.key === k) ?? { key: k, label: k })} />
         ) : view === 'schedule' ? (
           <ScheduleView />
-        ) : view === 'tone' ? (
-          <ToneView />
         ) : view === 'season' ? (
           <SeasonView />
-        ) : view === 'entry' ? (
-          <EntryView />
         ) : view === 'golden' ? (
           <GoldenView />
         ) : view === 'awards' ? (
@@ -810,10 +756,6 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
         <WorkSources sources={data.sources ?? []} periodLabel={periodLabel} />
       </div>
 
-      {!showRising && current?.plan ? (
-        <PlannedView it={current} />
-      ) : (
-      <>
       {!data.sample && (
         <AiInsight
           kind="rising"
@@ -853,8 +795,6 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
         <CrowdedList rows={crowded} ai={aiByRef} />
         <UnmatchedList rows={data.unmatched} />
       </div>
-      </>
-      )}
       </>
       )}
       </div>

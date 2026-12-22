@@ -1,5 +1,5 @@
 /**
- * 탭별 AI 분석 — 막 뜨는 작품·연관 꿀통 · 터진 영상(데일리·팬튜브·코미디·쇼핑 등) · 인물선점 · 황금키워드 · 진입 성적표.
+ * 탭별 AI 분석 — 막 뜨는 작품·연관 꿀통 · 터진 영상(팬튜브·코미디·쇼핑 등) · 인물선점 · 황금키워드.
  *
  * 탭마다 그 화면 데이터(서버에서 다시 모은다 — 화면이 보낸 값은 범위만 쓴다)를 Claude 에 주고,
  * 같은 모양(판정 · 근거 · 만드는 법 · 제목 예시 · 이어서 볼 것 · 주의)으로 받아 한 화면 부품(AiInsight)으로 보여 준다.
@@ -12,7 +12,7 @@ import { mapLimit } from '@/lib/trends/cache';
 import { askClaude, extractJson, hasClaudeKey, NoClaudeKeyError, type ClaudeUsage } from './claude';
 import { googleNews, similarWorks } from './brief';
 import { getHotVideos, type HotWindow } from './queries';
-import { getEntries, getGolden, getPersons } from './tabs';
+import { getGolden, getPersons } from './tabs';
 import { getRadarData, type WorksPeriod } from './works';
 import { getPlaybook, PLAYBOOK_RULES } from './playbook';
 import { CATEGORIES, CATEGORY_LABEL, isHoneyPot, type WorkCategory } from './types';
@@ -32,7 +32,7 @@ const sourceForAi = (r: SourceRow) => ({
 
 const H = 3_600_000;
 
-export type InsightKind = 'rising' | 'hot' | 'person' | 'golden' | 'entry';
+export type InsightKind = 'rising' | 'hot' | 'person' | 'golden';
 
 export type InsightParams = {
   /** rising: 기간 · 분류 */
@@ -269,27 +269,6 @@ async function goldenInput() {
   return { keywords: rows.map((r) => ({ ref: r.kind + ':' + r.keyword, keyword: r.keyword, kind: r.kind === 'work' ? '작품' : '배우', monthlySearch: r.volume, shorts7d: r.shorts7d, channels7d: r.channels7d, score: r.score })) };
 }
 
-async function entryInput() {
-  const rows = (await getEntries()).slice(0, 25);
-  if (!rows.length) throw new Error('최근 14일 새로 다뤄지기 시작한 작품이 아직 없습니다');
-  return {
-    works: rows.map((r) => ({
-      ref: r.work.id,
-      title: r.work.title,
-      category: CATEGORY_LABEL[r.work.category],
-      onAir: r.work.onAir,
-      daysSinceFirstShort: Math.round(ageH(r.firstAt) / 24),
-      shorts: r.shorts,
-      channels: r.channels,
-      medianViews: r.medianViews,
-      maxViews: r.maxViews,
-      multipleOfChannelUsual: r.multiple != null ? Math.round(r.multiple * 10) / 10 : null,
-      ruleVerdict: r.verdict,
-      topClips: r.top.map((v) => `${v.title.slice(0, 80)} (${v.views.toLocaleString()}회 · ${v.channel})`),
-    })),
-  };
-}
-
 /* ───────────── 지시 ───────────── */
 
 const BASE = `너는 한국 유튜브 쇼츠 채널 운영자를 돕는 분석가다. 운영자는 드라마·영화·예능 클립, 연예 이슈, 시니어 타깃 쇼츠를 만든다.
@@ -333,14 +312,9 @@ sources 가 있으면 원본 채널 레이더다 (스케치 원본 채널 · 유
 섹션 2개를 이 순서·이름으로:
 1) "지금 만들 키워드" — 검색 수요가 진짜 이 작품·배우 때문이고 쇼츠로 만들 거리가 있는 것 최대 8개 (ref=자료의 ref). how=어떤 쇼츠로(검색하는 사람이 궁금한 것 — 결말·출연진·실화 여부·명장면 등), titles=검색어가 들어간 제목 예시.
 2) "검색수 착시" — 일반 단어·동명이인·다른 뜻 때문에 검색수가 부풀었거나 쇼츠로 만들 거리가 없는 키워드 최대 6개, tone avoid, why 에 이유.`,
-  entry: `화면: 「진입 성적표」. 자료: 최근 14일 안에 감시 채널에서 처음 다뤄지기 시작한 작품과 첫 쇼츠 성적(medianViews, multipleOfChannelUsual=채널 평소의 몇 배, ruleVerdict=규칙 판정 go/ok/weak, 상위 쇼츠 topClips).
-섹션 3개를 이 순서·이름으로 (ref=자료의 ref):
-1) "지금 들어갈 작품" — 첫 성적이 좋고 아직 채널이 적어 들어갈 만한 것 최대 6개. how 는 topClips 에서 먹힌 장면·포맷.
-2) "지켜볼 작품" — 성적이 애매하거나 표본이 적은 것 최대 5개, watch, 무엇을 보고 정할지 why 에.
-3) "들어가지 말 것" — 첫 성적이 약하거나 이미 붐빈 것 최대 5개, avoid.`,
 };
 
-const EFFORT: Record<InsightKind, 'low' | 'medium'> = { rising: 'medium', hot: 'low', person: 'medium', golden: 'low', entry: 'low' };
+const EFFORT: Record<InsightKind, 'low' | 'medium'> = { rising: 'medium', hot: 'low', person: 'medium', golden: 'low' };
 
 /* ───────────── 읽기 ───────────── */
 
@@ -392,7 +366,7 @@ export async function generateInsight(kind: InsightKind, raw: InsightParams): Pr
   const p = cleanParams(kind, raw);
   const { scope, label } = scopeOf(kind, p);
   const input =
-    kind === 'rising' ? await risingInput(p) : kind === 'hot' ? await hotInput(p) : kind === 'person' ? await personInput() : kind === 'golden' ? await goldenInput() : await entryInput();
+    kind === 'rising' ? await risingInput(p) : kind === 'hot' ? await hotInput(p) : kind === 'person' ? await personInput() : await goldenInput();
   const today = new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
   const r = await askClaude({
     system: BASE,
@@ -412,7 +386,7 @@ export async function generateInsight(kind: InsightKind, raw: InsightParams): Pr
 /** 쿼리스트링 → 종류·범위 */
 export function parseInsightQuery(sp: URLSearchParams): { kind: InsightKind; params: InsightParams } | null {
   const kind = sp.get('kind') as InsightKind;
-  if (!['rising', 'hot', 'person', 'golden', 'entry'].includes(kind)) return null;
+  if (!['rising', 'hot', 'person', 'golden'].includes(kind)) return null;
   const csv = (k: string) => (sp.get(k) ? sp.get(k)!.split(',').map((x) => x.trim()).filter(Boolean) : undefined);
   return {
     kind,
