@@ -1,5 +1,5 @@
 /**
- * 꿀통레이더 나머지 탭 데이터 — 진입 성적표 · 인물선점 · 결 지도 · 편성표 · 시즌·오픈 · 황금키워드 · 속도전 · 시상식 · 홈.
+ * 꿀통레이더 나머지 탭 데이터 — 인물선점 · 편성표 · 시즌·오픈 · 황금키워드 · 속도전 · 시상식 · 홈.
  * 모두 수집기가 모은 영상(RadarVideo)·작품(RadarWork)·출연자(RadarPerson)·과거 트래픽(PastHit)에서,
  * 편성표·시즌·오픈은 TMDB 방영 정보(6시간 캐시), 황금키워드는 네이버 검색광고 검색수(3일 캐시)를 더한다.
  */
@@ -8,7 +8,7 @@ import { prisma } from '@/lib/db';
 import { cached } from '@/lib/trends/cache';
 import { getVolumes, volumeKey } from '@/lib/trends/naver-searchad';
 import type { PersonCredit } from './match';
-import { GENRE_LABEL, categoryOf, tmdb } from './tmdb';
+import { categoryOf, tmdb } from './tmdb';
 import type { WorkCategory } from './types';
 
 const H = 3_600_000;
@@ -37,74 +37,6 @@ const workOf = (w: {
 
 type VRow = { id: string; title: string; views: number; publishedAt: Date; channel: string; isShorts: boolean | null; workId: string | null };
 const vid = (v: VRow): MiniVideo => ({ id: v.id, title: v.title, views: v.views, publishedAt: v.publishedAt.toISOString(), channel: v.channel, isShorts: v.isShorts });
-
-async function topVideosByWork(workIds: string[], since: Date, per = 3): Promise<Map<string, MiniVideo[]>> {
-  const out = new Map<string, MiniVideo[]>();
-  if (!workIds.length) return out;
-  const rows = await prisma.$queryRaw<VRow[]>`
-    SELECT * FROM (
-      SELECT v.id, v.title, v.views, v."publishedAt", COALESCE(c."displayName", c."externalId") AS channel, v."isShorts", v."workId",
-        ROW_NUMBER() OVER (PARTITION BY v."workId" ORDER BY v.views DESC) AS rn
-      FROM "RadarVideo" v JOIN "Channel" c ON c.id = v."channelId"
-      WHERE v."workId" = ANY(${workIds}::text[]) AND v."publishedAt" > ${since}
-    ) t WHERE rn <= ${per}`;
-  for (const r of rows) {
-    const list = out.get(r.workId!) ?? [];
-    list.push(vid(r));
-    out.set(r.workId!, list);
-  }
-  return out;
-}
-
-/* ───────────── 진입 성적표 ───────────── */
-
-export type EntryRow = {
-  work: MiniWork;
-  firstAt: string;
-  shorts: number;
-  channels: number;
-  medianViews: number;
-  maxViews: number;
-  /** 첫 쇼츠들이 각 채널 평소(중앙값)의 몇 배였나 */
-  multiple: number | null;
-  verdict: 'go' | 'ok' | 'weak';
-  top: MiniVideo[];
-};
-
-/** 최근 14일 안에 감시 채널에서 처음 다뤄지기 시작한 작품 — 첫 쇼츠들의 성적으로 지금 들어가도 되는지 */
-export async function getEntries(): Promise<EntryRow[]> {
-  const rows = await prisma.$queryRaw<
-    { workId: string; firstAt: Date; shorts: number; channels: number; med: number; maxv: number; mult: number | null }[]
-  >`
-    SELECT v."workId", MIN(v."publishedAt") AS "firstAt", COUNT(*)::int AS shorts, COUNT(DISTINCT v."channelId")::int AS channels,
-      percentile_cont(0.5) WITHIN GROUP (ORDER BY v.views)::float AS med, MAX(v.views)::int AS maxv,
-      AVG(v.views::float / NULLIF(c."baselineMedian", 0))::float AS mult
-    FROM "RadarVideo" v JOIN "Channel" c ON c.id = v."channelId"
-    WHERE v."workId" IS NOT NULL
-    GROUP BY v."workId"
-    HAVING MIN(v."publishedAt") > NOW() - INTERVAL '14 days'
-    ORDER BY MAX(v.views) DESC
-    LIMIT 40`;
-  const works = new Map((await prisma.radarWork.findMany({ where: { id: { in: rows.map((r) => r.workId) } } })).map((w) => [w.id, w]));
-  const tops = await topVideosByWork(rows.map((r) => r.workId), new Date(Date.now() - 30 * D));
-  return rows
-    .filter((r) => works.has(r.workId))
-    .map((r) => {
-      const verdict: EntryRow['verdict'] =
-        r.mult != null ? (r.mult >= 1.5 ? 'go' : r.mult >= 0.8 ? 'ok' : 'weak') : r.med >= 300_000 ? 'go' : r.med >= 50_000 ? 'ok' : 'weak';
-      return {
-        work: workOf(works.get(r.workId)!),
-        firstAt: r.firstAt.toISOString(),
-        shorts: r.shorts,
-        channels: r.channels,
-        medianViews: Math.round(r.med),
-        maxViews: r.maxv,
-        multiple: r.mult,
-        verdict,
-        top: tops.get(r.workId) ?? [],
-      };
-    });
-}
 
 /* ───────────── 인물선점 ───────────── */
 
@@ -167,37 +99,6 @@ export async function getPersons(): Promise<PersonRow[]> {
       open: credits.slice(0, 5).map((c) => ({ title: c.title, year: c.year, category: c.category })),
     };
   });
-}
-
-/* ───────────── 결 지도 ───────────── */
-
-export type ToneGroup = { genre: number; label: string; views: number; works: (MiniWork & { views: number; shorts: number })[] };
-
-/** 장르(결)별로 최근 7일 쇼츠 조회가 몰린 작품 — 한 작품을 했으면 같은 결로 이어가기 */
-export async function getTones(): Promise<ToneGroup[]> {
-  const rows = await prisma.$queryRaw<{ wid: string; views: bigint; shorts: number }[]>`
-    SELECT v."workId" AS wid, SUM(v.views) AS views, COUNT(*)::int AS shorts
-    FROM "RadarVideo" v WHERE v."workId" IS NOT NULL AND v."publishedAt" > NOW() - INTERVAL '7 days'
-    GROUP BY v."workId" ORDER BY SUM(v.views) DESC LIMIT 200`;
-  const works = await prisma.radarWork.findMany({ where: { id: { in: rows.map((r) => r.wid) } } });
-  const stat = new Map(rows.map((r) => [r.wid, r]));
-  const groups = new Map<number, ToneGroup>();
-  for (const w of works) {
-    const s = stat.get(w.id)!;
-    // '드라마'(18)는 거의 모든 드라마라 다른 장르가 있으면 뺀다
-    const genres = w.genres.length > 1 ? w.genres.filter((g) => g !== 18) : w.genres;
-    for (const g of genres) {
-      const label = GENRE_LABEL[g];
-      if (!label) continue;
-      const grp = groups.get(g) ?? { genre: g, label, views: 0, works: [] };
-      grp.views += Number(s.views);
-      grp.works.push({ ...workOf(w), views: Number(s.views), shorts: s.shorts });
-      groups.set(g, grp);
-    }
-  }
-  return [...groups.values()]
-    .map((g) => ({ ...g, works: g.works.sort((a, b) => b.views - a.views).slice(0, 8) }))
-    .sort((a, b) => b.views - a.views);
 }
 
 /* ───────────── 편성표 · 시즌·오픈 (TMDB) ───────────── */
