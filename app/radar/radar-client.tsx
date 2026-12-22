@@ -450,10 +450,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: '제작',
-    items: [{ key: 'make', label: '원클릭 제작', plan: { what: 'AI 자동 편집 — 대시보드 밖 작업 도구라 나중에 따로 검토', source: '—' } }],
-  },
-  {
     group: '드라마·영화',
     items: [
       // 한드짜 = 한국 드라마·영화 짜깁기 (한국 영화 전용 메뉴가 따로 없어서 같이 둔다)
