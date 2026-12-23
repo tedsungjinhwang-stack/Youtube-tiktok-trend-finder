@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { CATEGORY_LABEL } from '@/lib/radar/types';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CATEGORY_LABEL, type UnmatchedClip } from '@/lib/radar/types';
 import type { MatchAdmin, WorkPick } from '@/lib/radar/fix';
 import {
   assignVideoWorkAction,
   blockAliasAction,
   confirmGuessAction,
   matchAdminAction,
+  rememberAliasAction,
   searchWorksAction,
   unblockAliasAction,
   unmatchVideoAction,
@@ -18,58 +20,134 @@ import { Chip, Empty, ago, short } from './parts';
 /**
  * 작품 인식 직접 고치기.
  *  - WorkChip: 터진 영상 카드의 작품 이름. 누르면 「이 작품 아님」·「'#말'은 작품 아님」·「다른 작품으로」
+ *  - UnmatchedRow: 막 뜨는 작품 아래 「작품을 못 찾은 급상승 쇼츠」 한 줄 — 작품 지정 · 작품 아님 · 해시태그 기억
  *  - WorkAliasFix: 막 뜨는 작품 카드의 「잘못 잡힘?」 — 이 작품으로 붙게 한 말들을 보고 막는다
  *  - MatchFixView: 작품 인식 관리 — 추정 목록, 배운 별칭, 막은 별칭
  */
 
 const TMDB_IMG = process.env.NEXT_PUBLIC_TMDB_IMG_BASE || 'https://image.tmdb.org/t/p';
 
+const POP_W = 280;
+
+/**
+ * 누른 자리 아래에 뜨는 작은 창. 카드들이 overflow-hidden 이라 카드 안에 그리면 잘린다
+ * — body 에 띄우고 화면 밖으로 나가지 않게 자리를 맞춘다 (아래가 좁으면 위로).
+ */
 function Pop({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = anchor.current?.parentElement?.getBoundingClientRect();
+      if (!r) return;
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - POP_W - 8));
+      const below = window.innerHeight - r.bottom;
+      const up = below < 340 && r.top > below;
+      setPos({
+        left,
+        width: POP_W,
+        maxHeight: Math.max(160, (up ? r.top : below) - 12),
+        ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, []);
   return (
     <>
-      <button aria-label="닫기" className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
-      <div
-        className="card-surface absolute left-0 top-full z-50 mt-1 w-[280px] space-y-1.5 rounded-xl border p-2.5 text-[12.5px] shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
+      <span ref={anchor} hidden />
+      {pos &&
+        createPortal(
+          // body 에 그려도 React 이벤트는 카드로 올라간다 — 카드가 눌린 걸로 되지 않게 막는다
+          <div onClick={(e) => e.stopPropagation()}>
+            <button aria-label="닫기" className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
+            <div className="card-surface fixed z-50 space-y-1.5 overflow-y-auto rounded-xl border p-2.5 text-[12.5px] shadow-lg" style={pos}>
+              {children}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
 
 const btn = 'block w-full rounded-lg px-2 py-1.5 text-left font-bold hover:bg-[var(--chip)] disabled:opacity-40';
 
-/** 다른 작품 찾기 (TMDB) → 고르면 onPick */
-function WorkSearch({ initial, onPick }: { initial: string; onPick: (w: WorkPick, remember: boolean) => void }) {
+const SAVE_FAIL = '저장하지 못했습니다 — 다시 눌러 주세요';
+
+/** 다른 작품 찾기 (TMDB) → 고르면 onPick. words 는 누르면 바로 찾아 주는 단서 말 */
+function WorkSearch({
+  initial,
+  words = [],
+  busy: saving,
+  onPick,
+}: {
+  initial: string;
+  words?: string[];
+  busy?: boolean;
+  onPick: (w: WorkPick, remember: boolean) => void;
+}) {
   const [q, setQ] = useState(initial);
   const [rows, setRows] = useState<WorkPick[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
-  const run = async () => {
+  const run = async (text: string) => {
+    if (!text.trim()) return;
     setBusy(true);
-    setRows(await searchWorksAction(q).catch(() => []));
+    setFailed(false);
+    try {
+      setRows(await searchWorksAction(text));
+    } catch {
+      setRows(null);
+      setFailed(true);
+    }
     setBusy(false);
   };
   return (
     <div className="space-y-1.5">
+      {words.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-[11.5px] font-semibold text-[color:var(--text-faint)]">눌러서 찾기</span>
+          {words.map((w) => (
+            <button
+              key={w}
+              disabled={busy || saving}
+              onClick={() => {
+                setQ(w);
+                run(w);
+              }}
+              className="max-w-full truncate rounded-md px-1.5 py-0.5 text-[12px] font-bold disabled:opacity-40"
+              style={{ background: 'var(--chip)' }}
+            >
+              #{w}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
-          run();
+          run(q);
         }}
       >
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="작품 이름"
+          aria-label="작품 이름"
           className="h-8 min-w-0 flex-1 rounded-lg border-0 px-2 text-[12.5px] outline-none"
           style={{ background: 'var(--chip)' }}
           autoFocus
         />
-        <button className="h-8 rounded-lg bg-brand px-2.5 text-[12px] font-bold text-brand-foreground" disabled={busy}>
-          찾기
+        <button className="h-8 rounded-lg bg-brand px-2.5 text-[12px] font-bold text-brand-foreground disabled:opacity-60" disabled={busy || saving}>
+          {busy ? '찾는 중' : '찾기'}
         </button>
       </form>
       {initial && (
@@ -78,10 +156,16 @@ function WorkSearch({ initial, onPick }: { initial: string; onPick: (w: WorkPick
           ‘{initial}’ 도 앞으로 이 작품으로
         </label>
       )}
-      {rows && rows.length === 0 && <p className="text-[12px] text-muted-foreground">못 찾았습니다</p>}
+      {failed && <p className="text-[12px] font-semibold" style={{ color: 'var(--red)' }}>작품을 찾지 못했습니다 (TMDB 오류) — 다시 눌러 주세요</p>}
+      {rows && rows.length === 0 && <p className="text-[12px] text-muted-foreground">그 이름의 작품이 없습니다 — 띄어쓰기를 바꾸거나 원제로 찾아 보세요</p>}
       <div className="max-h-[220px] space-y-1 overflow-y-auto">
         {rows?.map((w) => (
-          <button key={`${w.mediaType}:${w.tmdbId}`} className={btn + ' flex items-center gap-2'} onClick={() => onPick(w, remember)}>
+          <button
+            key={`${w.mediaType}:${w.tmdbId}`}
+            disabled={saving}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left font-bold hover:bg-[var(--chip)] disabled:opacity-40"
+            onClick={() => onPick(w, remember)}
+          >
             <span className="block h-[42px] w-[28px] shrink-0 overflow-hidden rounded" style={{ background: 'var(--chip)' }}>
               {w.posterPath && (
                 // eslint-disable-next-line @next/next/no-img-element -- TMDB 포스터
@@ -101,6 +185,136 @@ function WorkSearch({ initial, onPick }: { initial: string; onPick: (w: WorkPick
   );
 }
 
+const squash = (t: string) => t.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+
+type RowState =
+  | { k: 'idle' }
+  | { k: 'search' }
+  | { k: 'none' }
+  /** 지정함 — workId 가 있으면 해시태그도 기억시킬 수 있다 */
+  | { k: 'done'; title: string; workId: string | null };
+
+/** 「작품을 못 찾은 급상승 쇼츠」 한 줄 */
+export function UnmatchedRow({ clip }: { clip: UnmatchedClip }) {
+  const [state, setState] = useState<RowState>({ k: 'idle' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [kept, setKept] = useState<string[]>([]);
+  const act = async (fn: () => Promise<unknown>, next: RowState) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+      setState(next);
+    } catch {
+      setErr(SAVE_FAIL);
+    }
+    setBusy(false);
+  };
+  const keep = async (word: string, workId: string) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await rememberAliasAction(word, workId);
+      setKept((k) => [...k, word]);
+    } catch {
+      setErr(SAVE_FAIL);
+    }
+    setBusy(false);
+  };
+  const pick = (w: WorkPick) => {
+    // 해시태그가 작품 이름 그대로면 물어볼 것 없이 기억한다
+    const same = clip.words.find((t) => squash(t) === squash(w.title));
+    act(
+      async () => {
+        await assignVideoWorkAction(clip.videoId, w, same);
+        if (same) setKept([same]);
+      },
+      { k: 'done', title: w.title, workId: `${w.mediaType}:${w.tmdbId}` }
+    );
+  };
+  const small = 'h-8 shrink-0 rounded-[10px] border border-input px-3 text-[12.5px] font-bold text-muted-foreground hover:text-foreground disabled:opacity-40';
+  return (
+    <li className="px-[22px] py-2.5" style={{ borderTop: '1px solid var(--hairline)' }}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="min-w-0 flex-1 basis-[200px]">
+          <a
+            href={`https://www.youtube.com/shorts/${clip.videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block truncate text-[14px] font-bold hover:underline"
+            title={clip.title}
+          >
+            {clip.title}
+          </a>
+          <div className="truncate text-[12px] font-semibold text-[color:var(--text-faint)]">
+            {clip.channel} · {ago(clip.publishedAt)} · <span className="num">{short(clip.views)}</span> 조회
+          </div>
+        </div>
+        {(state.k === 'idle' || state.k === 'search') && (
+          <div className="flex gap-1.5">
+            <button className={small} disabled={busy} aria-expanded={state.k === 'search'} onClick={() => setState({ k: state.k === 'search' ? 'idle' : 'search' })}>
+              {state.k === 'search' ? '닫기' : '작품 지정'}
+            </button>
+            <button className={small} disabled={busy} onClick={() => act(() => unmatchVideoAction(clip.videoId), { k: 'none' })}>
+              작품 아님
+            </button>
+          </div>
+        )}
+        {state.k === 'none' && <span className="text-[12.5px] font-bold text-[color:var(--text-faint)]">작품 아님으로 뺐습니다</span>}
+        {state.k === 'done' && (
+          <span className="max-w-full truncate text-[12.5px] font-bold" style={{ color: 'var(--accent-solid)' }}>
+            ✓ {state.title}
+          </span>
+        )}
+      </div>
+
+      {state.k === 'idle' && clip.guess && (
+        <button
+          className="mt-1.5 rounded-md px-1.5 py-0.5 text-[12px] font-bold disabled:opacity-40"
+          style={{ background: 'var(--chip)' }}
+          disabled={busy}
+          onClick={() => act(() => confirmGuessAction(clip.videoId), { k: 'done', title: clip.guess!, workId: null })}
+        >
+          추정: {clip.guess} — 맞음
+        </button>
+      )}
+
+      {state.k === 'search' && (
+        <div className="mt-2 text-[12.5px]">
+          <WorkSearch initial="" words={clip.words} busy={busy} onPick={(w) => pick(w)} />
+        </div>
+      )}
+
+      {state.k === 'done' && state.workId && clip.words.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[12px]">
+          <span className="font-semibold text-[color:var(--text-faint)]">앞으로 이 말이 붙으면 자동으로</span>
+          {clip.words.map((w) => {
+            const on = kept.includes(w);
+            return (
+              <button
+                key={w}
+                disabled={busy || on}
+                onClick={() => keep(w, state.workId!)}
+                className="max-w-full truncate rounded-md px-1.5 py-0.5 font-bold disabled:cursor-default"
+                style={on ? { background: 'var(--accent-solid)', color: 'var(--on-accent, #fff)' } : { background: 'var(--chip)' }}
+              >
+                {on ? '✓ ' : '+ '}#{w}
+              </button>
+            );
+          })}
+          {kept.length > 0 && <span className="font-semibold text-[color:var(--text-faint)]">· 이미 올라온 영상은 다음 수집 때 붙습니다</span>}
+        </div>
+      )}
+      {err && (
+        <p className="mt-1 text-[12px] font-semibold" style={{ color: 'var(--red)' }}>
+          {err}
+        </p>
+      )}
+    </li>
+  );
+}
+
 /** 터진 영상 카드의 작품 이름 — 누르면 고치기 */
 export function WorkChip({
   videoId,
@@ -117,19 +331,28 @@ export function WorkChip({
   const [mode, setMode] = useState<'menu' | 'search'>('menu');
   const [state, setState] = useState<{ work: string | null; guess: string | null; note?: string }>({ work, guess });
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
   const act = async (fn: () => Promise<unknown>, next: typeof state) => {
     setBusy(true);
-    await fn().catch(() => {});
-    setState(next);
+    setErr(false);
+    try {
+      await fn();
+      setState(next);
+      setOpen(false);
+    } catch {
+      setErr(true);
+    }
     setBusy(false);
-    setOpen(false);
   };
+  // 작품을 붙게 한 말 — 직접 고친 영상은 말이 아니라 '직접 지정'·'직접 뺌' 이 적혀 있다
+  const keyword = matchedBy && !matchedBy.startsWith('직접 ') ? matchedBy : undefined;
   const label = state.work ?? (state.guess ? `추정: ${state.guess}` : null);
   return (
     <span className="relative block">
       <button
         onClick={() => {
           setMode(label ? 'menu' : 'search');
+          setErr(false);
           setOpen(true);
         }}
         className="max-w-full truncate text-left text-[11.5px] font-bold hover:underline"
@@ -151,9 +374,9 @@ export function WorkChip({
               <button className={btn} disabled={busy} onClick={() => act(() => unmatchVideoAction(videoId), { work: null, guess: null, note: '작품 없음' })}>
                 ✕ 이 영상은 작품 아님
               </button>
-              {matchedBy && matchedBy !== '직접 지정' && (
-                <button className={btn} disabled={busy} onClick={() => act(() => blockAliasAction(matchedBy), { work: null, guess: null, note: '다시 찾는 중' })}>
-                  ⊘ ‘{matchedBy}’ 는 작품 아님 (다른 영상에도)
+              {keyword && (
+                <button className={btn} disabled={busy} onClick={() => act(() => blockAliasAction(keyword), { work: null, guess: null, note: '다시 찾는 중' })}>
+                  ⊘ ‘{keyword}’ 는 작품 아님 (다른 영상에도)
                 </button>
               )}
               <button className={btn} disabled={busy} onClick={() => setMode('search')}>
@@ -162,14 +385,20 @@ export function WorkChip({
             </>
           ) : (
             <WorkSearch
-              initial={matchedBy && matchedBy !== '직접 지정' ? matchedBy : ''}
+              initial={keyword ?? ''}
+              busy={busy}
               onPick={(w, remember) =>
-                act(() => assignVideoWorkAction(videoId, w, remember && matchedBy && matchedBy !== '직접 지정' ? matchedBy : undefined), {
+                act(() => assignVideoWorkAction(videoId, w, remember ? keyword : undefined), {
                   work: w.title,
                   guess: null,
                 })
               }
             />
+          )}
+          {err && (
+            <p className="px-2 text-[12px] font-semibold" style={{ color: 'var(--red)' }}>
+              {SAVE_FAIL}
+            </p>
           )}
         </Pop>
       )}
@@ -182,6 +411,7 @@ export function WorkAliasFix({ workId }: { workId: string }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<{ text: string; count: number }[] | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
+  const [err, setErr] = useState(false);
   useEffect(() => {
     if (open && !rows) workAliasesAction(workId).then(setRows).catch(() => setRows([]));
   }, [open, rows, workId]);
@@ -206,8 +436,13 @@ export function WorkAliasFix({ workId }: { workId: string }) {
                 <button
                   disabled={done.has(r.text)}
                   onClick={async () => {
-                    await blockAliasAction(r.text).catch(() => {});
-                    setDone((d) => new Set(d).add(r.text));
+                    setErr(false);
+                    try {
+                      await blockAliasAction(r.text);
+                      setDone((d) => new Set(d).add(r.text));
+                    } catch {
+                      setErr(true);
+                    }
                   }}
                   className="shrink-0 rounded-lg px-2 py-1 text-[11.5px] font-bold hover:bg-[var(--chip)] disabled:opacity-40"
                 >
@@ -215,6 +450,11 @@ export function WorkAliasFix({ workId }: { workId: string }) {
                 </button>
               </div>
             ))
+          )}
+          {err && (
+            <p className="px-1 text-[12px] font-semibold" style={{ color: 'var(--red)' }}>
+              {SAVE_FAIL}
+            </p>
           )}
         </Pop>
       )}

@@ -112,12 +112,12 @@ export async function learnAliases(): Promise<{ learned: number; blocked: number
     });
   }
 
-  // 2. 자동 막기 — 직접 정한(manual) 별칭은 건드리지 않는다
+  // 2. 자동 막기 — 직접 정했거나(manual) 직접 푼(unblocked) 별칭은 건드리지 않는다
   const toBlock: string[] = [];
   for (const [alias, a] of known) {
     // 네 글자 이하, 영어는 여섯 글자 이하 (#reina 같은 이름)
     const shortName = alias.length <= 4 || (alias.length <= 6 && /^[a-z0-9]+$/.test(alias));
-    if (!a.workId || a.blocked || a.source === 'manual' || !shortName) continue;
+    if (!a.workId || a.blocked || a.source === 'manual' || a.source === 'unblocked' || !shortName) continue;
     const f = folderOcc.get(alias);
     if (f && f.total >= 5 && f.drama / f.total < 0.3) toBlock.push(alias);
   }

@@ -241,7 +241,7 @@ model RadarAlias {
   workId      String?
   personId    Int?
   checkedAt   DateTime @default(now())
-  /// 'tmdb' (TMDB 검색) | 'learned' (같이 붙는 해시태그로 배움) | 'manual' (직접 지정)
+  /// 'tmdb' (TMDB 검색) | 'learned' (같이 붙는 해시태그로 배움) | 'manual' (직접 지정) | 'unblocked' (막은 걸 직접 풂)
   source      String?
   /// 작품으로 쓰지 않음 (직접 막음, 또는 주로 작품과 상관없는 채널에서 나와서 자동으로 막음)
   blocked     Boolean  @default(false)

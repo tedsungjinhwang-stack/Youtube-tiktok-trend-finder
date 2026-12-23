@@ -198,6 +198,9 @@ async function pool<T>(items: T[], n: number, fn: (item: T) => Promise<void>) {
   );
 }
 
+/** manual = 화면에서 직접 정한 말 */
+export type ResolvedAlias = { workId: string | null; personId: number | null; manual?: boolean };
+
 /**
  * 후보들을 작품·인물로 바꾼다. 처음 보는 후보만 TMDB 에 묻는다.
  * 작품이 아니었던 후보도 30일 동안은 다시 묻지 않는다.
@@ -207,14 +210,14 @@ export async function resolveAliases(
   raws: string[],
   deadline: number,
   opts: { ask?: (norm: string) => boolean; prefix?: (norm: string) => boolean } = {}
-): Promise<Map<string, { workId: string | null; personId: number | null }>> {
+): Promise<Map<string, ResolvedAlias>> {
   const byNorm = new Map<string, string>();
   for (const r of raws) {
     const n = normalizeAlias(r);
     if (!byNorm.has(n)) byNorm.set(n, r);
   }
   const norms = [...byNorm.keys()];
-  const out = new Map<string, { workId: string | null; personId: number | null }>();
+  const out = new Map<string, ResolvedAlias>();
   if (!norms.length) return out;
 
   const known = await prisma.radarAlias.findMany({ where: { alias: { in: norms } } });
@@ -222,7 +225,7 @@ export async function resolveAliases(
   for (const a of known) {
     // 막은 별칭은 작품이 아닌 말로
     if (a.blocked) out.set(a.alias, { workId: null, personId: null });
-    else if (a.workId || a.personId || a.checkedAt.getTime() > stale) out.set(a.alias, { workId: a.workId, personId: a.personId });
+    else if (a.workId || a.personId || a.checkedAt.getTime() > stale) out.set(a.alias, { workId: a.workId, personId: a.personId, manual: a.source === 'manual' });
   }
   const todo: string[] = [];
   for (const n of norms) {
@@ -402,6 +405,11 @@ export async function matchVideos(deadline: number, limit = 1500): Promise<{ mat
       if (!a?.workId) continue;
       const w = works.get(a.workId);
       if (!w) continue;
+      // 직접 정한 말은 아래 조심하는 규칙·감점과 상관없이 확정 (감점이 붙어도 CONFIDENT_SCORE 이상)
+      if (a.manual && c.strong) {
+        add(a.workId, 3, c.text);
+        continue;
+      }
       // 세 글자 이하 작품명은 드라마·영화·예능 채널의 제목·설명란 해시태그로만 (멤버 이름·흔한 말과 겹친다)
       if (w.main.length <= 3 && !(c.strong && dramaFolder)) continue;
       const an = normalizeAlias(c.text);
