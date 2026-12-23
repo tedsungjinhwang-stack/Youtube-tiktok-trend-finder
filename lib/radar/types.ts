@@ -31,6 +31,14 @@ export type ShortClip = {
   thumb: string | null;
 };
 
+/** 작품을 못 찾은 쇼츠 — 직접 지정할 때 쓸 단서 */
+export type UnmatchedClip = ShortClip & {
+  /** 제목·설명란의 해시태그·괄호 안 말 (사람 이름으로 확인된 말은 뺌) */
+  words: string[];
+  /** 근거가 모자라 추정으로만 둔 작품 */
+  guess: string | null;
+};
+
 export type WorkRef = {
   key: string;
   title: string;
@@ -101,7 +109,7 @@ export type RadarData = {
   };
   rising: RisingWork[];
   crowded: CrowdedWork[];
-  unmatched: ShortClip[];
+  unmatched: UnmatchedClip[];
 };
 
 /** 꿀통 기준 — 조회는 나오는데(30만+) 다루는 채널이 적다(2곳 이하) */

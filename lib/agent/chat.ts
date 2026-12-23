@@ -56,7 +56,7 @@ const SYSTEM = `너는 「새로이 대시보드」의 데이터 도우미다. �
 - "TrendCache": 미리 계산 저장본 (key, payload json, fetchedAt). get_saved 로 읽어라.
 
 ## 저장본 (get_saved 의 key)
-- radar:works:v4:3d (또는 :24h · :7d — 열어 본 적 있을 때만 있음): 막 뜨는 작품 화면. rising[](title, category, recentShorts, channels, recentViews, related…), crowded[], sources[](작품이 나온 팩).
+- radar:works:v5:3d (또는 :24h · :7d — 열어 본 적 있을 때만 있음): 막 뜨는 작품 화면. rising[](title, category, recentShorts, channels, recentViews, related…), crowded[], sources[](작품이 나온 팩).
 - radar:playbook:v2: 플레이북 — mass[](구독 8만 이하 양산형 채널 하루 조회 순 + 화면 구성 · 순위 변화), formats[](팩별 59초 · 미드폼 · 롱폼 성과), revival[](부활 작품), templates[](팩별 화면 구성 신호).
 - radar:outlook:v4:kr (한국어 채널) · radar:outlook:v4:all: 기회판 — 팩별 점수 · 오름세 · 신생 성공률 · 상위 3채널 비중 · 대박 신생.
 - radar:brief: 마지막 AI 종합 분석 결과 (result 안에 요약 · 카테고리 · 키워드 · 플레이북 · 오늘 할 일). radar:brief-input: 그 분석에 넣은 자료(인물 · 작품 · 키워드 · 팩 열기 · 공개 예정 …).

@@ -4,14 +4,16 @@
  */
 
 import { prisma } from '@/lib/db';
-import type { PersonCredit } from './match';
-import type { CrowdedWork, RadarData, RelatedWork, RisingWork, ShortClip, WorkCategory } from './types';
+import { candidatesOf, normalizeAlias, type PersonCredit } from './match';
+import type { CrowdedWork, RadarData, RelatedWork, RisingWork, ShortClip, UnmatchedClip, WorkCategory } from './types';
 import { isHoneyPot, OVERALL_TOP } from './types';
 import { KO_TITLE_RATIO } from './lang';
 
 const H = 3_600_000;
 /** 작품 클립 팩 (match.ts 의 DRAMA_FOLDER_RE 와 같은 뜻) */
 const WORK_FOLDER_RE = /(영드짜|드짜|드라마|영화|예능|애니)/;
+/** 「작품을 못 찾은 급상승 쇼츠」에 보여 줄 수 */
+const UNMATCHED_TOP = 12;
 /** 분류마다 따로 더 고르는 뜨는 작품 수 (「전체」는 OVERALL_TOP) */
 const PER_CATEGORY_TOP = 10;
 export type WorksPeriod = '24h' | '3d' | '7d';
@@ -36,9 +38,30 @@ function clip(v: VideoRow): ShortClip {
   return { videoId: v.id, title: v.title, channel: v.channel, views: v.views, publishedAt: v.publishedAt.toISOString(), thumb: shortThumb(v.id) };
 }
 
+/** 못 찾은 쇼츠에 작품 단서(해시태그·괄호 안 말)를 붙인다. 단서나 추정이 있는 영상을 앞에 — 없는 건 직접 지정하기도 어렵다 */
+async function withWords(rows: (VideoRow & { descTags: string[]; guess: string | null })[]): Promise<UnmatchedClip[]> {
+  const list = rows.map((v) => ({
+    v,
+    words: candidatesOf(v.title, [], v.descTags)
+      .map((c) => c.text)
+      .filter((t) => normalizeAlias(t) !== normalizeAlias(v.channel)),
+  }));
+  const all = [...new Set(list.flatMap((l) => l.words.map(normalizeAlias)))];
+  const persons = new Set(
+    all.length
+      ? (await prisma.radarAlias.findMany({ where: { alias: { in: all }, personId: { not: null } }, select: { alias: true } })).map((a) => a.alias)
+      : []
+  );
+  const clips = list.map(
+    ({ v, words }): UnmatchedClip => ({ ...clip(v), words: words.filter((t) => !persons.has(normalizeAlias(t))).slice(0, 6), guess: v.guess })
+  );
+  const hasClue = (c: UnmatchedClip) => c.words.length > 0 || !!c.guess;
+  return [...clips.filter(hasClue), ...clips.filter((c) => !hasClue(c))].slice(0, UNMATCHED_TOP);
+}
+
 /** 막 뜨는 작품 화면 데이터 — 계산이 무거워(쿼리 여러 개, 분류마다 상위까지) 30분 저장해 두고 쓴다. 숫자는 매시간 수집 때만 바뀐다 */
 export async function getRadarData(period: WorksPeriod): Promise<RadarData> {
-  const key = `radar:works:v4:${period}`;
+  const key = `radar:works:v5:${period}`;
   const c = await prisma.trendCache.findUnique({ where: { key } }).catch(() => null);
   if (c && Date.now() - c.fetchedAt.getTime() < 30 * 60_000) return c.payload as unknown as RadarData;
   const data = await computeRadarData(period);
@@ -261,11 +284,14 @@ async function computeRadarData(period: WorksPeriod): Promise<RadarData> {
     .filter((x): x is CrowdedWork => !!x);
 
   const [unmatchedRows, byFolder, monitored, last] = await Promise.all([
-    prisma.$queryRaw<VideoRow[]>`
-      SELECT v.id, v.title, v.views, v."publishedAt", COALESCE(c."displayName", c."externalId") AS channel, v."workId"
-      FROM "RadarVideo" v JOIN "Channel" c ON c.id = v."channelId"
-      WHERE v."workId" IS NULL AND v."matchedAt" IS NOT NULL AND v."publishedAt" > ${start} AND COALESCE(v."isShorts", true)
-      ORDER BY v.views DESC LIMIT 8`,
+    // 작품 클립 팩의 한국어 채널만 — 전체 팩에서 고르면 먹방·브이로그·해외 영상처럼 원래 작품이 없는 것만 올라온다. 직접 고친 영상은 뺀다
+    prisma.$queryRaw<(VideoRow & { descTags: string[]; guess: string | null })[]>`
+      SELECT v.id, v.title, v.views, v."publishedAt", COALESCE(c."displayName", c."externalId") AS channel, v."workId", v."descTags", w.title AS guess
+      FROM "RadarVideo" v JOIN "Channel" c ON c.id = v."channelId" JOIN "Folder" f ON f.id = c."folderId"
+        LEFT JOIN "RadarWork" w ON w.id = v."guessWorkId"
+      WHERE v."workId" IS NULL AND v."matchedAt" IS NOT NULL AND NOT v."matchLocked" AND v."publishedAt" > ${start} AND COALESCE(v."isShorts", true)
+        AND f.name ~ ${WORK_FOLDER_RE.source} AND (c."displayName" ~ '[가-힣]' OR c."koRatio" >= ${KO_TITLE_RATIO})
+      ORDER BY v.views DESC LIMIT 60`,
     // 팩별 — 기간 안 쇼츠 · 작품 찾은 쇼츠 · 10만+ (막 뜨는 작품은 관심 목록과 상관없이 모든 팩 쇼츠에서 작품을 찾는다)
     prisma.$queryRaw<{ name: string; total: number; matched: number; surging: number }[]>`
       SELECT f.name, COUNT(*)::int AS total, COUNT(v."workId")::int AS matched, COUNT(*) FILTER (WHERE v.views >= 100000)::int AS surging
@@ -297,6 +323,6 @@ async function computeRadarData(period: WorksPeriod): Promise<RadarData> {
     },
     rising,
     crowded,
-    unmatched: unmatchedRows.map(clip),
+    unmatched: await withWords(unmatchedRows),
   };
 }

@@ -23,6 +23,7 @@ import {
   blockAlias,
   confirmGuess,
   matchAdmin,
+  rememberAlias,
   searchWorks,
   unblockAlias,
   unmatchVideo,
@@ -91,6 +92,10 @@ export async function assignVideoWorkAction(videoId: string, pick: WorkPick, rem
   await assignVideoWork(videoId, pick, remember);
   await dropWorksCache();
 }
+export async function rememberAliasAction(text: string, workId: string): Promise<void> {
+  await rememberAlias(text, workId);
+  await dropWorksCache();
+}
 export async function unmatchVideoAction(videoId: string): Promise<void> {
   await unmatchVideo(videoId);
   await dropWorksCache();
@@ -106,6 +111,7 @@ export async function blockAliasAction(text: string): Promise<number> {
 }
 export async function unblockAliasAction(text: string): Promise<void> {
   await unblockAlias(text);
+  await dropWorksCache();
 }
 export async function workAliasesAction(workId: string): Promise<{ text: string; count: number }[]> {
   return workAliases(workId);

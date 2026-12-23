@@ -11,13 +11,14 @@ import {
   type RelatedWork,
   type RisingWork,
   type ShortClip,
+  type UnmatchedClip,
   type WorkCategory,
   type WorkRef,
 } from '@/lib/radar/types';
 import { Pill, ago, short } from '../trends/ui';
 import { HOT_DEFAULT, HotView, type HotPreset } from './views/hot';
 import { AwardsView, GoldenView, HomeView, PersonView, ScheduleView, SeasonView, SpeedView } from './views/tabs';
-import { MatchFixView, WorkAliasFix } from './views/fix';
+import { MatchFixView, UnmatchedRow, WorkAliasFix } from './views/fix';
 import { PastView } from './views/past';
 import { RankingView } from './views/ranking';
 import { RookiesView } from './views/rookies';
@@ -383,26 +384,24 @@ function CrowdedList({ rows, ai }: { rows: CrowdedWork[]; ai?: Map<string, Insig
 
 /* ───────────────────────── 작품 못 찾은 쇼츠 ───────────────────────── */
 
-function UnmatchedList({ rows }: { rows: ShortClip[] }) {
+function UnmatchedList({ rows }: { rows: UnmatchedClip[] }) {
   return (
-    <section className="card-surface theme-fade overflow-hidden rounded-[22px]">
+    <section className="card-surface theme-fade rounded-[22px]">
       <div className="px-[22px] py-3.5">
         <h3 className="text-[15px] font-extrabold">작품을 못 찾은 급상승 쇼츠</h3>
-        <p className="mt-0.5 text-[12px] font-semibold text-[color:var(--text-faint)]">제목만으로는 작품을 몰라서 — 직접 지정하면 다음부터 자동으로 붙습니다</p>
+        <p className="mt-0.5 text-[12px] font-semibold text-[color:var(--text-faint)]">
+          드라마·영화·예능·애니 팩의 한국어 채널에서 — 작품을 지정하고 해시태그까지 정해 두면 다음부터 자동으로 붙습니다
+        </p>
       </div>
-      <ul>
-        {rows.map((c) => (
-          <li key={c.videoId} className="row-hover grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-[22px] py-2.5" style={{ borderTop: '1px solid var(--hairline)' }}>
-            <div className="min-w-0">
-              <div className="truncate text-[14px] font-bold">{c.title}</div>
-              <div className="text-[12px] font-semibold text-[color:var(--text-faint)]">
-                {c.channel} · {dateShort(c.publishedAt)} · <span className="num">{short(c.views)}</span> 조회
-              </div>
-            </div>
-            <button className="h-8 rounded-[10px] border border-input px-3 text-[12.5px] font-bold text-muted-foreground hover:text-foreground">작품 지정</button>
-          </li>
-        ))}
-      </ul>
+      {rows.length === 0 ? (
+        <p className="px-[22px] pb-5 text-[13px] font-semibold text-muted-foreground">이 기간에는 없습니다</p>
+      ) : (
+        <ul>
+          {rows.map((c) => (
+            <UnmatchedRow key={c.videoId} clip={c} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
