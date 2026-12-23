@@ -17,6 +17,7 @@ import { refreshChannelLang } from './lang';
 import { refreshSources } from './sources';
 import { getSmall } from './small';
 import { getPersons } from './persons';
+import { refreshTrend, TREND_KEY } from '@/lib/mychannels/trend';
 
 /** 저장본(key)이 이 시간보다 오래됐나 */
 async function older(key: string, hours: number): Promise<boolean> {
@@ -34,7 +35,7 @@ async function onceADay(key: string, fn: () => Promise<unknown>): Promise<unknow
 
 export type PrecomputeReport = { ms: number; done: { name: string; ms: number }[]; skipped: string[]; errors: string[] };
 
-/** only='hot' — 매시간 수집 직후(9분)에는 터진 영상, 그리고 5시간마다 작은 채널 반복 반응 · 인물선점 (6시간 작업은 이미 시간이 꽉 차 있다). only='sources' — 원본 채널 레이더만 (손으로 바로 채울 때). 그 밖(6시간마다)에는 나머지 무거운 집계 */
+/** only='hot' — 매시간 수집 직후(9분)에는 터진 영상, 5시간마다 작은 채널 반복 반응 · 인물선점, 하루 한 번 내 채널 하락 진단 (6시간 작업은 이미 시간이 꽉 차 있다). only='sources' — 원본 채널 레이더만 (손으로 바로 채울 때). 그 밖(6시간마다)에는 나머지 무거운 집계 */
 export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sources' }): Promise<PrecomputeReport> {
   const t0 = Date.now();
   const out: PrecomputeReport = { ms: 0, done: [], skipped: [], errors: [] };
@@ -59,6 +60,8 @@ export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sourc
           ['hot', () => refreshHotList()],
           ['small', async () => (await older('radar:small:v1', 5)) && getSmall({ force: true })],
           ['persons', async () => (await older('radar:persons:v1', 5)) && getPersons({ force: true })],
+          // 내 채널 하락 진단 — 하루 한 번 (YouTube API 만 쓴다)
+          ['my-trend', async () => (await older(TREND_KEY, 20)) && refreshTrend()],
         ]
       : o.only === 'sources' ? [['sources', () => refreshSources()]] : all;
   for (const [name, fn] of steps) {
