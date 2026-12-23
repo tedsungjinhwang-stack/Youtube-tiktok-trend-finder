@@ -16,6 +16,7 @@ import {
   type WatchlistResult,
 } from '@/lib/radar/queries';
 import type { RadarData } from '@/lib/radar/types';
+import { getPersons } from '@/lib/radar/persons';
 import { getSources, type SourceKind } from '@/lib/radar/sources';
 import { getRadarData, type WorksPeriod } from '@/lib/radar/works';
 import {
@@ -46,7 +47,6 @@ import {
   AWARD_CALENDAR,
   getAwards,
   getGolden,
-  getPersons,
   getSameSeasonPast,
   getSchedule,
   getSeason,

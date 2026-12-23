@@ -8,6 +8,8 @@ import { candidatesOf, normalizeAlias, type PersonCredit } from './match';
 import type { CrowdedWork, RadarData, RelatedWork, RisingWork, ShortClip, UnmatchedClip, WorkCategory } from './types';
 import { isHoneyPot, OVERALL_TOP } from './types';
 import { KO_TITLE_RATIO } from './lang';
+import { entryByWork, NO_ENTRY } from './entry';
+import { entryVerdict } from './verdict';
 
 const H = 3_600_000;
 /** 작품 클립 팩 (match.ts 의 DRAMA_FOLDER_RE 와 같은 뜻) */
@@ -61,7 +63,7 @@ async function withWords(rows: (VideoRow & { descTags: string[]; guess: string |
 
 /** 막 뜨는 작품 화면 데이터 — 계산이 무거워(쿼리 여러 개, 분류마다 상위까지) 30분 저장해 두고 쓴다. 숫자는 매시간 수집 때만 바뀐다 */
 export async function getRadarData(period: WorksPeriod): Promise<RadarData> {
-  const key = `radar:works:v5:${period}`;
+  const key = `radar:works:v6:${period}`;
   const c = await prisma.trendCache.findUnique({ where: { key } }).catch(() => null);
   if (c && Date.now() - c.fetchedAt.getTime() < 30 * 60_000) return c.payload as unknown as RadarData;
   const data = await computeRadarData(period);
@@ -282,6 +284,15 @@ async function computeRadarData(period: WorksPeriod): Promise<RadarData> {
       };
     })
     .filter((x): x is CrowdedWork => !!x);
+
+  // 「들어갈까」 판정 — 뜨는 작품 · 연관작 · 몰린 작품 모두 같은 기준(최근 7~14일)으로
+  const entry = await entryByWork([...new Set([...rising.flatMap((w) => [w.key, ...w.related.map((r) => r.key)]), ...crowded.map((w) => w.key)])]);
+  const judge = (key: string, pastMax?: number) => entryVerdict(entry.get(key) ?? NO_ENTRY, { pastMax });
+  for (const w of rising) {
+    w.entry = judge(w.key);
+    for (const r of w.related) r.entry = judge(r.key, r.maxViews);
+  }
+  for (const w of crowded) w.entry = judge(w.key);
 
   const [unmatchedRows, byFolder, monitored, last] = await Promise.all([
     // 작품 클립 팩의 한국어 채널만 — 전체 팩에서 고르면 먹방·브이로그·해외 영상처럼 원래 작품이 없는 것만 올라온다. 직접 고친 영상은 뺀다

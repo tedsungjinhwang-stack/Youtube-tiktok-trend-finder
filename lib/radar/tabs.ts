@@ -1,5 +1,5 @@
 /**
- * 꿀통레이더 나머지 탭 데이터 — 인물선점 · 편성표 · 시즌·오픈 · 황금키워드 · 속도전 · 시상식 · 홈.
+ * 꿀통레이더 나머지 탭 데이터 — 편성표 · 시즌·오픈 · 황금키워드 · 속도전 · 시상식 · 홈.
  * 모두 수집기가 모은 영상(RadarVideo)·작품(RadarWork)·출연자(RadarPerson)·과거 트래픽(PastHit)에서,
  * 편성표·시즌·오픈은 TMDB 방영 정보(6시간 캐시), 황금키워드는 네이버 검색광고 검색수(3일 캐시)를 더한다.
  */
@@ -7,7 +7,6 @@
 import { prisma } from '@/lib/db';
 import { cached } from '@/lib/trends/cache';
 import { getVolumes, volumeKey } from '@/lib/trends/naver-searchad';
-import type { PersonCredit } from './match';
 import { categoryOf, tmdb } from './tmdb';
 import type { WorkCategory } from './types';
 
@@ -37,69 +36,6 @@ const workOf = (w: {
 
 type VRow = { id: string; title: string; views: number; publishedAt: Date; channel: string; isShorts: boolean | null; workId: string | null };
 const vid = (v: VRow): MiniVideo => ({ id: v.id, title: v.title, views: v.views, publishedAt: v.publishedAt.toISOString(), channel: v.channel, isShorts: v.isShorts });
-
-/* ───────────── 인물선점 ───────────── */
-
-export type PersonRow = {
-  id: number;
-  name: string;
-  profilePath: string | null;
-  recentViews: number;
-  prevViews: number;
-  recentShorts: number;
-  /** 지난주 대비 % (지난주 0 이면 null) */
-  growth: number | null;
-  works: { id: string; title: string; views: number }[];
-  /** 감시 채널에 아직 쇼츠가 없는 출연작 — 선점 후보 */
-  open: { title: string; year: string | null; category: string }[];
-};
-
-/** 출연작 쇼츠 조회가 막 늘기 시작한 배우 — 최근 7일 vs 그 전 7일 */
-export async function getPersons(): Promise<PersonRow[]> {
-  const rows = await prisma.$queryRaw<
-    { pid: number; name: string; recent: bigint | null; prev: bigint | null; shorts: number; works: { id: string; title: string; views: number }[] }[]
-  >`
-    WITH cv AS (
-      SELECT (c->>'id')::int AS pid, c->>'name' AS name, v.views, v."publishedAt", w.id AS wid, w.title
-      FROM "RadarVideo" v
-      JOIN "RadarWork" w ON w.id = v."workId"
-      CROSS JOIN LATERAL jsonb_array_elements(w.cast) c
-      WHERE v."workId" IS NOT NULL AND (c->>'order')::int < 4 AND v."publishedAt" > NOW() - INTERVAL '14 days'
-    ), pw AS (
-      SELECT pid, wid, title, SUM(views) FILTER (WHERE "publishedAt" > NOW() - INTERVAL '7 days') AS v FROM cv GROUP BY pid, wid, title
-    )
-    SELECT cv.pid, MIN(cv.name) AS name,
-      SUM(cv.views) FILTER (WHERE cv."publishedAt" > NOW() - INTERVAL '7 days') AS recent,
-      SUM(cv.views) FILTER (WHERE cv."publishedAt" <= NOW() - INTERVAL '7 days') AS prev,
-      COUNT(*) FILTER (WHERE cv."publishedAt" > NOW() - INTERVAL '7 days')::int AS shorts,
-      (SELECT jsonb_agg(jsonb_build_object('id', pw.wid, 'title', pw.title, 'views', COALESCE(pw.v, 0)) ORDER BY pw.v DESC NULLS LAST)
-         FROM pw WHERE pw.pid = cv.pid) AS works
-    FROM cv GROUP BY cv.pid
-    HAVING SUM(cv.views) FILTER (WHERE cv."publishedAt" > NOW() - INTERVAL '7 days') > 0
-    ORDER BY recent DESC NULLS LAST
-    LIMIT 40`;
-  const persons = new Map((await prisma.radarPerson.findMany({ where: { id: { in: rows.map((r) => r.pid) } } })).map((p) => [p.id, p]));
-  const covered = new Set(
-    (await prisma.radarVideo.findMany({ where: { workId: { not: null } }, select: { workId: true }, distinct: ['workId'] })).map((v) => v.workId!)
-  );
-  return rows.map((r) => {
-    const p = persons.get(r.pid);
-    const recent = Number(r.recent ?? 0);
-    const prev = Number(r.prev ?? 0);
-    const credits = ((p?.credits as unknown as PersonCredit[]) ?? []).filter((c) => !covered.has(c.workId));
-    return {
-      id: r.pid,
-      name: r.name,
-      profilePath: p?.profilePath ?? null,
-      recentViews: recent,
-      prevViews: prev,
-      recentShorts: r.shorts,
-      growth: prev > 0 ? Math.round(((recent - prev) / prev) * 100) : null,
-      works: (r.works ?? []).slice(0, 4),
-      open: credits.slice(0, 5).map((c) => ({ title: c.title, year: c.year, category: c.category })),
-    };
-  });
-}
 
 /* ───────────── 편성표 · 시즌·오픈 (TMDB) ───────────── */
 

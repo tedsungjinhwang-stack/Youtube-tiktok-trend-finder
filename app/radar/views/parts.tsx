@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ago, short } from '../../trends/ui';
 import type { CollectStatus } from '@/lib/radar/queries';
+import { ENTRY_HINT, ENTRY_LABEL, FRESH_LABEL, type EntryKey, type EntryVerdict } from '@/lib/radar/verdict';
 
 export { ago, short };
 
@@ -21,6 +22,40 @@ export function Chip({ children, tone = 'plain', title }: { children: React.Reac
     <span title={title} className="inline-flex shrink-0 items-center rounded-md px-1.5 py-px text-[11.5px] font-bold" style={style}>
       {children}
     </span>
+  );
+}
+
+const ENTRY_TONE: Record<EntryKey, 'green' | 'brand' | 'amber' | 'red' | 'plain'> = { fast: 'green', differ: 'brand', test: 'amber', skip: 'red', hold: 'plain' };
+
+/** 「들어갈까」 판정 — 칩(빨리 · 다르게 · 싸게 시험 · 넘기기) + 근거 + 요즘 얼마나 나온 소재인가 */
+export function EntryLine({ e, className = '' }: { e: EntryVerdict; className?: string }) {
+  return (
+    <div className={'flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] font-semibold text-muted-foreground ' + className}>
+      <Chip tone={ENTRY_TONE[e.key]} title={ENTRY_HINT[e.key]}>
+        {ENTRY_LABEL[e.key]}
+      </Chip>
+      <span className="num min-w-0">{e.why}</span>
+      {e.fresh && (
+        <Chip tone={e.fresh === 'flood' ? 'amber' : 'plain'} title="최근 7일 쇼츠 수를 그 전 3주의 주당 평균과 비교">
+          {FRESH_LABEL[e.fresh]}
+        </Chip>
+      )}
+    </div>
+  );
+}
+
+/** 「들어갈까」 네 가지 뜻 — 화면 위에 한 번 */
+export function EntryLegend() {
+  return (
+    <p className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] font-semibold text-[color:var(--text-faint)]">
+      <span className="font-extrabold text-muted-foreground">들어갈까</span>
+      {(['fast', 'differ', 'test', 'skip'] as const).map((k) => (
+        <span key={k} className="flex items-center gap-1" title={ENTRY_HINT[k]}>
+          <Chip tone={ENTRY_TONE[k]}>{ENTRY_LABEL[k]}</Chip>
+          {{ fast: '조회 반복 · 경쟁 적음', differ: '조회 반복 · 경쟁 많음', test: '아직 불확실 · 경쟁 적음', skip: '조회 약함·식는 중' }[k]}
+        </span>
+      ))}
+    </p>
   );
 }
 

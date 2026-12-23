@@ -56,8 +56,10 @@ const SYSTEM = `너는 「새로이 대시보드」의 데이터 도우미다. �
 - "TrendCache": 미리 계산 저장본 (key, payload json, fetchedAt). get_saved 로 읽어라.
 
 ## 저장본 (get_saved 의 key)
-- radar:works:v5:3d (또는 :24h · :7d — 열어 본 적 있을 때만 있음): 막 뜨는 작품 화면. rising[](title, category, recentShorts, channels, recentViews, related…), crowded[], sources[](작품이 나온 팩).
+- radar:works:v6:3d (또는 :24h · :7d — 열어 본 적 있을 때만 있음): 막 뜨는 작품 화면. rising[](title, category, recentShorts, channels, recentViews, related…, entry=「들어갈까」 판정 {key: fast 빨리 · differ 다르게 · test 싸게 시험 · skip 넘기기 · hold 보류, why, fresh}), crowded[], sources[](작품이 나온 팩).
 - radar:playbook:v2: 플레이북 — mass[](구독 8만 이하 양산형 채널 하루 조회 순 + 화면 구성 · 순위 변화), formats[](팩별 59초 · 미드폼 · 롱폼 성과), revival[](부활 작품), templates[](팩별 화면 구성 신호).
+- radar:small:v1: 작은 채널 반복 반응 — channels[](구독 1만 이하인데 영상이 자주 10만을 넘는 채널: medianViews, hits/videos, words 반복 소재, works, tops), topics[](그런 채널 2곳 이상에서 같이 터진 소재), packs[].
+- radar:persons:v1: 인물선점 — rows[](name, recentViews 출연작 7일 조회, growth, named 이름을 건 쇼츠 수·채널 수, entry 판정, past[] 과거 100만+ 영상, open[] 아직 쇼츠 없는 출연작).
 - radar:outlook:v4:kr (한국어 채널) · radar:outlook:v4:all: 기회판 — 팩별 점수 · 오름세 · 신생 성공률 · 상위 3채널 비중 · 대박 신생.
 - radar:brief: 마지막 AI 종합 분석 결과 (result 안에 요약 · 카테고리 · 키워드 · 플레이북 · 오늘 할 일). radar:brief-input: 그 분석에 넣은 자료(인물 · 작품 · 키워드 · 팩 열기 · 공개 예정 …).
 - radar:golden: 황금키워드 (네이버 검색수 ÷ 7일 쇼츠 수). radar:sources: 원본 채널 레이더 (스케치 원본 · 유튜브 예능 — 짜깁기 클립 수 · 조회 · 24시간 증가).

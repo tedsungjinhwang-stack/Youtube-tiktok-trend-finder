@@ -5,6 +5,8 @@
  * '조회는 나오는데 다루는 채널이 적은 것'(꿀통)과 '아직 아무도 안 만든 것'(빈자리)을 보여 준다.
  */
 
+import type { EntryVerdict } from './verdict';
+
 /** 한국/해외 × 영화/드라마/예능 */
 export type WorkCategory = 'kr_movie' | 'kr_drama' | 'kr_variety' | 'intl_movie' | 'intl_drama' | 'intl_variety';
 
@@ -62,6 +64,8 @@ export type RelatedWork = WorkRef & {
   /** 이 작품을 다룬 감시 채널 수 = 경쟁 */
   channels: number;
   topShorts: ShortClip[];
+  /** 「들어갈까」 판정 (고른 기간과 상관없이 최근 7~14일 기준) */
+  entry?: EntryVerdict;
 };
 
 export type RisingWork = WorkRef & {
@@ -82,6 +86,7 @@ export type RisingWork = WorkRef & {
   format?: { short: { n: number; median: number }; mid: { n: number; median: number } };
   /** 인물 핀셋 — 출연자마다 이름이 제목·태그에 나온 영상 수와 조회 중앙값. 적게 다뤄졌는데 잘 나오는 사람이 핀셋 후보 */
   pinset?: { name: string; videos: number; median: number }[];
+  entry?: EntryVerdict;
 };
 
 export type CrowdedWork = WorkRef & {
@@ -90,6 +95,7 @@ export type CrowdedWork = WorkRef & {
   avgViews: number;
   /** 직전 같은 기간 대비 평균 조회 변화 % */
   trend: number;
+  entry?: EntryVerdict;
 };
 
 export type RadarData = {

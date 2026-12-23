@@ -15,11 +15,18 @@ import { refreshGolden } from './tabs';
 import { refreshHotList } from './hotList';
 import { refreshChannelLang } from './lang';
 import { refreshSources } from './sources';
+import { getSmall } from './small';
+import { getPersons } from './persons';
+
+/** 저장본(key)이 이 시간보다 오래됐나 */
+async function older(key: string, hours: number): Promise<boolean> {
+  const last = await prisma.trendCache.findUnique({ where: { key }, select: { fetchedAt: true } }).catch(() => null);
+  return !last || Date.now() - last.fetchedAt.getTime() >= hours * 3_600_000;
+}
 
 /** 마지막으로 한 지 20시간 넘었을 때만 */
 async function onceADay(key: string, fn: () => Promise<unknown>): Promise<unknown> {
-  const last = await prisma.trendCache.findUnique({ where: { key }, select: { fetchedAt: true } }).catch(() => null);
-  if (last && Date.now() - last.fetchedAt.getTime() < 20 * 3_600_000) return null;
+  if (!(await older(key, 20))) return null;
   const r = await fn();
   await prisma.trendCache.upsert({ where: { key }, create: { key, payload: { r: Number(r) || 0 } }, update: { payload: { r: Number(r) || 0 }, fetchedAt: new Date() } }).catch(() => {});
   return r;
@@ -27,7 +34,7 @@ async function onceADay(key: string, fn: () => Promise<unknown>): Promise<unknow
 
 export type PrecomputeReport = { ms: number; done: { name: string; ms: number }[]; skipped: string[]; errors: string[] };
 
-/** only='hot' — 매시간 수집 직후(9분)에는 터진 영상만. only='sources' — 원본 채널 레이더만 (손으로 바로 채울 때). 그 밖(6시간마다)에는 나머지 무거운 집계 */
+/** only='hot' — 매시간 수집 직후(9분)에는 터진 영상, 그리고 5시간마다 작은 채널 반복 반응 · 인물선점 (6시간 작업은 이미 시간이 꽉 차 있다). only='sources' — 원본 채널 레이더만 (손으로 바로 채울 때). 그 밖(6시간마다)에는 나머지 무거운 집계 */
 export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sources' }): Promise<PrecomputeReport> {
   const t0 = Date.now();
   const out: PrecomputeReport = { ms: 0, done: [], skipped: [], errors: [] };
@@ -47,7 +54,13 @@ export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sourc
     ['brief-input', () => getBriefInput({ force: true })],
   ];
   const steps: [string, () => Promise<unknown>][] =
-    o.only === 'hot' ? [['hot', () => refreshHotList()]] : o.only === 'sources' ? [['sources', () => refreshSources()]] : all;
+    o.only === 'hot'
+      ? [
+          ['hot', () => refreshHotList()],
+          ['small', async () => (await older('radar:small:v1', 5)) && getSmall({ force: true })],
+          ['persons', async () => (await older('radar:persons:v1', 5)) && getPersons({ force: true })],
+        ]
+      : o.only === 'sources' ? [['sources', () => refreshSources()]] : all;
   for (const [name, fn] of steps) {
     // 한 단계가 길면 1~2분 — 끝낼 시간이 100초 넘게 남았을 때만 시작 (못 한 건 다음 번에, 읽는 쪽은 그동안 이전 저장본)
     if (Date.now() > o.deadline - 100_000) {
