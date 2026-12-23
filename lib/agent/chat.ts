@@ -63,7 +63,7 @@ const SYSTEM = `너는 「새로이 대시보드」의 데이터 도우미다. �
 - radar:outlook:v4:kr (한국어 채널) · radar:outlook:v4:all: 기회판 — 팩별 점수 · 오름세 · 신생 성공률 · 상위 3채널 비중 · 대박 신생.
 - radar:brief: 마지막 AI 종합 분석 결과 (result 안에 요약 · 카테고리 · 키워드 · 플레이북 · 오늘 할 일). radar:brief-input: 그 분석에 넣은 자료(인물 · 작품 · 키워드 · 팩 열기 · 공개 예정 …).
 - radar:golden: 황금키워드 (네이버 검색수 ÷ 7일 쇼츠 수). radar:sources: 원본 채널 레이더 (스케치 원본 · 유튜브 예능 — 짜깁기 클립 수 · 조회 · 24시간 증가).
-- radar:insight:<화면>:…: 탭별 AI 분석 결과 (예: radar:insight:rising:3d:all, radar:insight:hot:hot:shorts:24). radar:pack-plan: 팩별 검색어 계획.
+- radar:insight:<화면>:…: 탭별 AI 분석 결과 (예: radar:insight:rising:3d:all, radar:insight:hot:hot:shorts:24). radar:pack-plan: 팩별 검색어 계획. radar:remix:<영상 id>: 「다르게 만들기」 새 기획 3개.
 - radar:last-collect · radar:last-maint · radar:last-precompute: 수집기 · 정비 · 미리 계산 마지막 결과.
 - radar:airing:<날짜> · radar:season:<날짜> · radar:upcoming:<날짜>: 편성 · 시즌 · 공개 예정. google-rss-history:KR: 구글 급상승 기록.
 path 로 안쪽만 꺼낼 수 있다 (예: ["rising"], ["result","todo"]). 배열은 앞 40개까지만 온다.
