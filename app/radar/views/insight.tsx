@@ -118,7 +118,8 @@ export function AiInsight({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[15px] font-extrabold">AI 분석</span>
         {label && <Chip>{label}</Chip>}
-        <span className="min-w-0 flex-1 text-[12px] font-semibold text-muted-foreground">
+        <span className="flex-1 sm:hidden" />
+        <span className="order-last w-full sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 text-[12px] font-semibold text-muted-foreground">
           {insight ? (
             <>
               {ago(insight.generatedAt)} 분석 · 약 {insight.costKrw.toLocaleString()}원
@@ -223,7 +224,7 @@ export function ItemCard({ it, compact = false }: { it: InsightItem; compact?: b
 }
 
 /** 누르면 복사되는 제목 예시 */
-function CopyTitle({ text }: { text: string }) {
+export function CopyTitle({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button

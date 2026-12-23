@@ -7,6 +7,7 @@ import type { HotResult, HotSort, HotVideo, HotWindow } from '@/lib/radar/querie
 import { WorkChip } from './fix';
 import { Chip, Empty, StatusLine, Toggle, VideoThumb, ago, short } from './parts';
 import { AiInsight } from './insight';
+import { RemixButton } from './remix';
 
 /**
  * 터진 영상 — 감시 채널의 최근 영상 중 지금 조회가 빠르게 느는 것.
@@ -325,6 +326,7 @@ function HotCard({ it, rank, vertical, win, sort }: { it: HotVideo; rank: number
             </span>
           )}
         </div>
+        <RemixButton videoId={it.id} title={it.title} />
       </div>
     </div>
   );
