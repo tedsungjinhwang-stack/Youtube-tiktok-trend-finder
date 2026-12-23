@@ -12,12 +12,17 @@ import { mapLimit } from '@/lib/trends/cache';
 import { askClaude, extractJson, hasClaudeKey, NoClaudeKeyError, type ClaudeUsage } from './claude';
 import { googleNews, similarWorks } from './brief';
 import { getHotVideos, type HotWindow } from './queries';
-import { getGolden, getPersons } from './tabs';
+import { getGolden } from './tabs';
+import { getPersons } from './persons';
 import { getRadarData, type WorksPeriod } from './works';
 import { getPlaybook, PLAYBOOK_RULES } from './playbook';
 import { CATEGORIES, CATEGORY_LABEL, isHoneyPot, type WorkCategory } from './types';
 import { getSources, SOURCE_PACKS, type SourceKind, type SourceRow } from './sources';
 import { KO_TITLE_RATIO } from './lang';
+import { ENTRY_LABEL, FRESH_LABEL, type EntryVerdict } from './verdict';
+
+/** 화면에 붙은 「들어갈까」 판정 — AI 가 같은 근거에서 출발하게 */
+const entryForAi = (e?: EntryVerdict) => (e ? `${ENTRY_LABEL[e.key]} — ${e.why}${e.fresh ? ` (${FRESH_LABEL[e.fresh]})` : ''}` : null);
 
 /** 원본 채널 레이더 한 줄 — AI 에 넘길 모양 */
 const sourceForAi = (r: SourceRow) => ({
@@ -172,6 +177,7 @@ async function risingInput(p: InsightParams) {
       maxViews: w.maxViews,
       channels: w.channels,
       spike: w.spike,
+      entry: entryForAi(w.entry),
       // layout = 그 채널의 화면 구성(썸네일 분류), sec = 영상 길이
       topClips: clips.filter((c) => c.workId === w.key).map((c) => ({ title: c.title.slice(0, 90), views: c.views, channel: c.channel, layout: c.layout, sec: c.dur })),
       // 가장 잘 나온 쇼츠의 인기 댓글 (상위 6개 작품만)
@@ -184,6 +190,7 @@ async function risingInput(p: InsightParams) {
         millionCount: r.millionCount,
         channels: r.channels,
         honeyPot: isHoneyPot(r),
+        entry: entryForAi(r.entry),
       })),
       unmeasured: w.unmeasured.slice(0, 5).map((u) => `${u.title}${u.year ? `(${u.year})` : ''}`),
       news: i < 5 ? news[i].map((n) => `${n.title} — ${n.source}`) : [],
@@ -205,6 +212,7 @@ async function risingInput(p: InsightParams) {
       recentShorts: w.recentShorts,
       avgViews: Math.round(w.avgViews),
       trendPct: Math.round(w.trend),
+      entry: entryForAi(w.entry),
     })),
   };
 }
@@ -257,6 +265,10 @@ async function personInput() {
       growthPct: p.growth,
       works: p.works.map((w) => `${w.title}(${w.views.toLocaleString()})`),
       openWorks: p.open.map((o) => `${o.title}${o.year ? `(${o.year})` : ''}`),
+      namedShorts7d: p.named.shorts,
+      namedChannels7d: p.named.channels,
+      entry: entryForAi(p.entry),
+      pastScenes: p.past.items.slice(0, 4).map((v) => `${v.publishedAt.slice(0, 7)} · ${v.views.toLocaleString()}회 · ${v.title.slice(0, 70)}`),
       news: i < 8 ? news[i].map((n) => `${n.title} — ${n.source}`) : [],
     })),
   };
@@ -279,6 +291,7 @@ const BASE = `너는 한국 유튜브 쇼츠 채널 운영자를 돕는 분석�
 - "how" 는 오늘 바로 만들 수 있게 구체적으로: 어떤 장면·소재·포맷·길이·첫 2초 훅.
 - "titles" 는 실제 올릴 쇼츠 제목 예시 2~3개 — 잘 나온 영상 제목의 말투·구조를 참고하되 베끼지 않는다.
 - 추모·사망, 정치, 범죄·논란, 미성년자는 caution 에 자극 표현을 피하라고 적는다. 남의 영상을 쓰는 소재는 저작권 주의를 적는다.
+- entry 가 있으면 화면에 붙은 「들어갈까」 판정이다 (빨리=조회가 여러 채널에서 반복 + 경쟁 적음 · 다르게=조회는 나오나 경쟁 많음 · 싸게 시험=아직 불확실 · 넘기기=약하거나 식는 중, 괄호는 요즘 얼마나 나온 소재인지). 여기서 출발하되, 기사·댓글 등 다른 근거로 달리 보면 why 에 이유를 쓴다.
 - tone: go(지금 만들 것) · watch(지켜볼 것·조건부) · avoid(피할 것). verdict 는 6자 안팎 한국어 판정.
 - 모든 글은 한국어, 짧고 단정하게. 한 항목의 why·how 는 각각 2문장 이내.
 ${PLAYBOOK_RULES}
@@ -304,9 +317,9 @@ sources 가 있으면 원본 채널 레이더다 (스케치 원본 채널 · 유
 2) "터진 이유 · 패턴" — 제목·소재·포맷에서 반복되는 패턴 3~5개. name=패턴 이름, why=그 패턴의 영상 예(제목 일부와 수치), how=따라 만드는 법, titles=그 패턴을 적용한 새 제목 예시. ref=빈 문자열.
 3) "지금 만들 소재" — 지금 올라타면 좋을 구체적 소재(작품·인물·사건·상품·장소) 3~6개. 이미 여러 채널이 같은 걸 올렸으면 watch. 쇼핑 화면이면 뜨는 상품, 여행 화면이면 뜨는 숙소·여행지를 소재로.
 4) "주의" — 따라 하면 안 되는 것 (저작권·자극·반짝 소재) 0~3개, tone avoid.`,
-  person: `화면: 「인물선점」. 자료: 출연작 쇼츠 조회가 최근 7일 늘어난 배우(views7d·viewsPrev7d·growthPct, 출연작별 조회 works, 감시 채널에 쇼츠가 아직 없는 출연작 openWorks, 최근 기사 news).
+  person: `화면: 「인물선점」. 자료: 출연작 쇼츠 조회가 최근 7일 늘어난 배우(views7d·viewsPrev7d·growthPct, 출연작별 조회 works, 감시 채널에 쇼츠가 아직 없는 출연작 openWorks, 최근 7일 제목·태그에 이름을 건 쇼츠 수 namedShorts7d · 채널 수 namedChannels7d(적으면 인물로는 아직 빈자리), 옛날 100만+ 영상 pastScenes(날짜 · 조회 · 제목), 최근 기사 news).
 섹션 2개를 이 순서·이름으로:
-1) "선점할 인물" — 지금 이 사람으로 쇼츠를 만들면 좋을 인물 최대 6명 (ref=자료의 ref). why=왜 뜨나(수치 + 기사), picks=만들 작품 (openWorks 의 빈자리 우선, 그다음 덜 다룬 출연작), how=어떤 장면·주제로, titles=제목 예시.
+1) "선점할 인물" — 지금 이 사람으로 쇼츠를 만들면 좋을 인물 최대 6명 (ref=자료의 ref). why=왜 뜨나(수치 + 기사), picks=만들 작품 (openWorks 의 빈자리 우선, 그다음 덜 다룬 출연작), how=어떤 장면·주제로 — pastScenes 에 지금 화제와 이어지는 옛날 장면이 있으면 그걸 다시 꺼내는 기획을 넣고 원래 날짜(예: 2022년)를 밝혀 지금 일처럼 보이지 않게, titles=제목 예시.
 2) "지켜볼 인물" — 조회는 늘지만 근거가 약하거나(한 작품만 · 동명이인 의심) 이미 붐빈 인물 최대 5명, tone watch 또는 avoid.`,
   golden: `화면: 「황금키워드」. 자료: 네이버 월 검색수(monthlySearch)는 많은데 감시 채널 최근 7일 쇼츠(shorts7d)는 적은 작품·배우 키워드 (score=검색수÷(쇼츠+1)).
 섹션 2개를 이 순서·이름으로:

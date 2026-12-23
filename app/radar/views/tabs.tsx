@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { CATEGORY_LABEL, type WorkCategory } from '@/lib/radar/types';
-import type { GoldenRow, MiniVideo, MiniWork, PersonRow, ScheduleDay, SeasonItem, SpeedRow } from '@/lib/radar/tabs';
+import type { PastScene, PersonRow } from '@/lib/radar/persons';
+import type { GoldenRow, MiniVideo, MiniWork, ScheduleDay, SeasonItem, SpeedRow } from '@/lib/radar/tabs';
 import type { HotVideo } from '@/lib/radar/queries';
 import type { RadarData } from '@/lib/radar/types';
 import {
@@ -14,7 +15,7 @@ import {
   seasonAction,
   speedAction,
 } from '../actions';
-import { Chip, Empty, VideoThumb, ago, short } from './parts';
+import { Chip, Empty, EntryLegend, EntryLine, VideoThumb, ago, short } from './parts';
 import { AiInsight } from './insight';
 
 /**
@@ -124,10 +125,11 @@ export function PersonView() {
   const { data, err } = useLoad(personsAction);
   return (
     <>
-      <Header title="인물선점" sub="출연작 쇼츠 조회가 막 늘기 시작한 배우 — 최근 7일 vs 그 전 7일, 아직 아무도 안 만든 출연작까지" />
+      <Header title="인물선점" sub="출연작 쇼츠 조회가 막 늘기 시작한 배우 — 최근 7일 vs 그 전 7일 (한국어 채널). 아직 아무도 안 만든 출연작과, 다시 꺼내 쓸 옛날 100만+ 장면까지" />
       {data && data.length > 0 && (
         <AiInsight kind="person" what="뜨는 배우마다 왜 뜨는지(기사 포함), 선점할 출연작, 만들 장면과 제목 예시를 Claude가 정리합니다. 동명이인·근거 약한 인물은 따로 걸러 냅니다." />
       )}
+      {data && data.length > 0 && <EntryLegend />}
       <Loading data={data} err={err} empty={(d) => d.length === 0}>
         {(rows) => (
           <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
@@ -153,6 +155,7 @@ export function PersonView() {
                     </div>
                   </div>
                 </div>
+                {p.entry && <EntryLine e={p.entry} />}
                 <div className="flex flex-wrap gap-1">
                   {p.works.map((w) => (
                     <Chip key={w.id}>
@@ -168,12 +171,55 @@ export function PersonView() {
                     {p.open.map((o) => `${o.title}${o.year ? `(${o.year})` : ''}`).join(' · ')}
                   </div>
                 )}
+                {p.past && p.past.total > 0 && <PastScenes name={p.name} past={p.past} />}
               </div>
             ))}
           </div>
         )}
       </Loading>
     </>
+  );
+}
+
+/** 지금 뜨는 인물의 옛날 100만+ 영상 — 원래 날짜와 함께 (업로드가 끊긴 채널 것이라 지금 경쟁은 아니다) */
+function PastScenes({ name, past }: { name: string; past: { total: number; items: PastScene[] } }) {
+  const [open, setOpen] = useState(false);
+  const items = open ? past.items : past.items.slice(0, 2);
+  return (
+    <div className="rounded-[14px] px-3 py-2.5" style={{ background: 'var(--subtle)' }}>
+      <div className="mb-1.5 flex items-baseline gap-1.5 text-[12px] font-semibold text-[color:var(--text-faint)]">
+        <span className="font-extrabold text-foreground">옛날 장면</span>
+        <span className="num" title="업로드가 끊긴 채널에 남은 100만+ 영상 중 제목에 이름이 나온 것 (석 달 넘은 것)">
+          100만+ {past.total}편
+        </span>
+        {past.items.length > 2 && (
+          <button onClick={() => setOpen(!open)} className="ml-auto font-bold text-muted-foreground hover:text-foreground" aria-label={`${name} 옛날 장면 ${open ? '접기' : '더 보기'}`}>
+            {open ? '접기' : '더 보기'}
+          </button>
+        )}
+      </div>
+      <ul className="space-y-1.5">
+        {items.map((v) => (
+          <li key={v.id} className="flex min-w-0 items-center gap-2">
+            <VideoThumb id={v.id} src={null} vertical={false} size="sm" className="w-[56px]" />
+            <div className="min-w-0">
+              <a
+                href={v.isShorts ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="line-clamp-1 text-[12.5px] font-bold hover:underline"
+                title={v.title}
+              >
+                {v.title}
+              </a>
+              <div className="num text-[11.5px] font-semibold text-[color:var(--text-faint)]">
+                {short(v.views)}회 · {v.publishedAt.slice(0, 4)}년 {Number(v.publishedAt.slice(5, 7))}월{v.channel ? ` · ${v.channel}` : ''}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { BriefResult } from '@/lib/radar/brief';
 import type { MassChannel, Playbook, RevivalWork } from '@/lib/radar/playbook';
+import type { SmallBoard } from '@/lib/radar/small';
 import { CATEGORY_LABEL, type WorkCategory } from '@/lib/radar/types';
 import { Chip, ago, short } from './parts';
 
@@ -13,13 +14,15 @@ import { Chip, ago, short } from './parts';
 
 const TMDB_IMG = process.env.NEXT_PUBLIC_TMDB_IMG_BASE || 'https://image.tmdb.org/t/p';
 
-export function usePlaybook(): Playbook | null {
-  const [pb, setPb] = useState<Playbook | null>(null);
+type PlaybookData = Playbook & { small?: SmallBoard | null };
+
+export function usePlaybook(): PlaybookData | null {
+  const [pb, setPb] = useState<PlaybookData | null>(null);
   useEffect(() => {
     let alive = true;
     fetch('/api/radar/playbook')
       .then((r) => r.json())
-      .then((d: { ok: boolean } & Playbook) => alive && d.ok && setPb(d))
+      .then((d: { ok: boolean } & PlaybookData) => alive && d.ok && setPb(d))
       .catch(() => {});
     return () => {
       alive = false;
@@ -59,6 +62,8 @@ export function PlaybookBoard() {
   const formats = pb.formats.filter((f) => f.midVsShort >= 1.5).slice(0, 8);
   return (
     <>
+      {pb.small && pb.small.channels.length > 0 && <SmallSection b={pb.small} />}
+
       {pb.mass.length > 0 && (
         <section className="mb-4">
           <H2
@@ -183,6 +188,93 @@ export function PlaybookBoard() {
 
       <RevivalSection list={pb.revival} />
     </>
+  );
+}
+
+/** 작은 채널 반복 반응 — 구독은 거의 없는데 영상이 자주 10만을 넘는 채널과, 그 채널들이 같이 터뜨린 소재 */
+function SmallSection({ b }: { b: SmallBoard }) {
+  const [all, setAll] = useState(false);
+  const list = all ? b.channels : b.channels.slice(0, 9);
+  return (
+    <section className="mb-4">
+      <H2
+        title="작은 채널에서 반복해서 터지는 소재"
+        sub={`구독 1만 이하인데 최근 30일 영상이 자주 10만을 넘는 한국어 채널 ${b.channels.length}곳 — 채널 힘이 아니라 소재·형식이 통한 자리입니다. 광고로 조회를 산 채널은 좋아요 비율로 뺐습니다. ${ago(b.generatedAt)} 계산`}
+      />
+      {b.topics.length > 0 && (
+        <div className="card-surface theme-fade mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[16px] px-4 py-3 text-[12px] font-semibold text-muted-foreground">
+          <span className="font-extrabold text-foreground">두 곳 이상에서 같이 터진 소재</span>
+          {b.topics.map((t) => (
+            <a
+              key={t.word}
+              href={`https://www.youtube.com/watch?v=${t.top.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="num flex items-center gap-1 hover:text-foreground"
+              title={`${t.names.join(' · ')}\n대표: ${t.top.title} (${short(t.top.views)})`}
+            >
+              <Chip tone="green">{t.word}</Chip>
+              채널 {t.channels}곳 · 10만+ {t.videos}편
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((c) => (
+          <div key={c.externalId} className="card-surface theme-fade min-w-0 rounded-[16px] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <a
+                href={`https://www.youtube.com/channel/${c.externalId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="truncate text-[14px] font-extrabold hover:underline"
+              >
+                {c.name}
+              </a>
+              <Chip>{c.pack}</Chip>
+              {c.steady && (
+                <Chip tone="green" title="영상 조회 중앙값이 10만 이상 — 평소 영상도 10만을 넘는다는 뜻">
+                  평소 10만+
+                </Chip>
+              )}
+            </div>
+            <div className="num mt-1 text-[12px] font-semibold text-muted-foreground">
+              구독 {short(c.subscribers)} · 중앙값 {short(c.medianViews)} · {c.videos}편 중 {c.hits}편이 10만+
+            </div>
+            {(c.words.length > 0 || c.works.length > 0) && (
+              <div className="num mt-1.5 flex flex-wrap items-center gap-1" title="10만+ 영상 제목에서 반복된 말 · 같이 붙은 작품 (숫자는 영상 수)">
+                <span className="text-[11.5px] font-bold text-[color:var(--text-faint)]">반복</span>
+                {c.works.map((w) => (
+                  <Chip key={'w' + w.title} tone="brand">
+                    {w.title} {w.n}
+                  </Chip>
+                ))}
+                {c.words.map((w) => (
+                  <Chip key={w.word}>
+                    {w.word} {w.n}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            <ul className="mt-1.5 space-y-0.5">
+              {c.tops.map((v) => (
+                <li key={v.id} className="flex min-w-0 items-baseline gap-2 text-[12px] font-semibold">
+                  <span className="num w-[44px] shrink-0 text-right font-extrabold">{short(v.views)}</span>
+                  <a href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" title={v.title}>
+                    {v.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {b.channels.length > 9 && (
+        <button onClick={() => setAll(!all)} className="mt-1.5 text-[12px] font-bold text-muted-foreground hover:text-foreground">
+          {all ? '접기' : `${b.channels.length}곳 모두 보기`}
+        </button>
+      )}
+    </section>
   );
 }
 

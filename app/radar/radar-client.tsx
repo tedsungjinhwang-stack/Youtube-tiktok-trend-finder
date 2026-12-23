@@ -26,6 +26,7 @@ import { BriefView } from './views/brief';
 import { WatchlistView } from './views/watchlist';
 import { radarDataAction } from './actions';
 import { AiInsight, ItemCard } from './views/insight';
+import { EntryLegend, EntryLine } from './views/parts';
 import { RevivalBlock } from './views/playbook';
 import { SourceBoardView } from './views/sources';
 import type { Insight, InsightItem } from '@/lib/radar/insight';
@@ -176,6 +177,7 @@ function RelatedCard({ r }: { r: RelatedWork }) {
           <div className="mt-1 text-[11.5px] font-semibold text-[color:var(--text-faint)]">{r.via.join(' · ')} 출연</div>
         </div>
       </div>
+      {r.entry && <EntryLine e={r.entry} className="mt-2" />}
       <div className="mt-2.5 grid grid-cols-3 gap-2">
         <Metric label="최고 조회" value={short(r.maxViews)} />
         <Metric label="100만+" value={`${r.millionCount}편`} />
@@ -234,6 +236,7 @@ function RisingCard({ w, periodLabel, ai }: { w: RisingWork; periodLabel: string
           <Metric label="다루는 채널" value={`${w.channels}곳`} />
         </div>
       </div>
+      {w.entry && <EntryLine e={w.entry} className="mx-[22px] mt-2.5" />}
       <WorkSignals w={w} />
       {ai && (
         <div className="mx-[22px] mt-3 rounded-[14px] px-3.5 py-2.5" style={{ background: 'var(--chip)' }}>
@@ -350,9 +353,9 @@ function WorkSignals({ w }: { w: RisingWork }) {
 function CrowdedList({ rows, ai }: { rows: CrowdedWork[]; ai?: Map<string, InsightItem> }) {
   return (
     <section className="card-surface theme-fade overflow-hidden rounded-[22px]">
-      <div className="flex items-center justify-between px-[22px] py-3.5">
-        <h3 className="text-[15px] font-extrabold">지금 피해야 할 픽</h3>
-        <span className="text-[12px] font-semibold text-[color:var(--text-faint)]">여러 채널이 한꺼번에 몰려 조회가 떨어지는 작품</span>
+      <div className="flex items-center justify-between gap-3 px-[22px] py-3.5">
+        <h3 className="shrink-0 text-[15px] font-extrabold">몰린 작품</h3>
+        <span className="text-[12px] font-semibold text-[color:var(--text-faint)]">여러 채널이 한꺼번에 다루는 작품 — 조회가 식었으면 「넘기기」, 아직 나오면 「다르게」</span>
       </div>
       <ul>
         {rows.map((r) => (
@@ -361,7 +364,6 @@ function CrowdedList({ rows, ai }: { rows: CrowdedWork[]; ai?: Map<string, Insig
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-[14px] font-bold">{r.title}</span>
-                <Chip tone="red">과밀</Chip>
               </div>
               {ai?.get(r.key)?.why && <div className="mt-0.5 text-[12px] font-semibold text-muted-foreground">AI — {ai.get(r.key)!.why}</div>}
               <div className="mt-0.5">
@@ -375,6 +377,7 @@ function CrowdedList({ rows, ai }: { rows: CrowdedWork[]; ai?: Map<string, Insig
               </span>
               <Metric label="평균 조회" value={`${short(r.avgViews)} (${r.trend > 0 ? '+' : '−'}${Math.abs(r.trend)}%)`} />
             </div>
+            {r.entry && <EntryLine e={r.entry} className="col-span-2 col-start-2 -mt-1.5" />}
           </li>
         ))}
       </ul>
@@ -729,7 +732,7 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
         <SummaryTile label={`최근 ${periodLabel} 급상승 쇼츠`} value={String(data.summary.surgingShorts)} detail={`드라마·예능 팩 작품 인식 ${data.summary.matchRate}%`} />
         <SummaryTile label="뜨는 작품" value={String(data.summary.risingWorks)} />
         <SummaryTile label="꿀통 연관작" value={String(data.summary.honeyPots)} detail="조회 30만+ · 채널 2곳 이하" />
-        <SummaryTile label="피해야 할 픽" value={String(data.summary.crowded)} detail="여러 채널 몰림" />
+        <SummaryTile label="몰린 작품" value={String(data.summary.crowded)} detail="채널 4곳 이상이 다루는 중" />
       </div>
 
       <div className="card-surface theme-fade mb-3 rounded-[22px] px-[22px] py-4">
@@ -767,6 +770,7 @@ export function RadarClient({ data: initial, folders }: { data: RadarData; folde
         <h2 className="text-[18px] font-extrabold tracking-[-0.03em]">{current?.category ? `${current.label} · ` : ''}막 뜨는 작품 · 연관 꿀통</h2>
         <span className="text-[12px] font-semibold text-[color:var(--text-faint)]">최근 {periodLabel} 감시 채널에서 조회가 튄 작품 순</span>
       </div>
+      <EntryLegend />
       <div className={'mb-6 space-y-3 ' + (loading ? 'opacity-60' : '')}>
         {rising.length === 0 ? (
           <p className="card-surface rounded-[22px] px-6 py-12 text-center text-[14px] font-semibold leading-relaxed text-muted-foreground">

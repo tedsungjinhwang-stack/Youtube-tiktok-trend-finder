@@ -18,6 +18,7 @@ import { STOP_TOKENS } from './discover';
 export { NoClaudeKeyError };
 import { categoryOutlook, type PackOutlook } from './outlook';
 import { getPlaybook, PLAYBOOK_RULES } from './playbook';
+import { getSmall } from './small';
 import type { PersonCredit } from './match';
 import { AWARD_CALENDAR, getSameSeasonPast, getSchedule } from './tabs';
 import { tmdb } from './tmdb';
@@ -88,6 +89,8 @@ export type BriefInput = {
     templates: { pack: string; layouts: string; best: string | null }[];
     formats: { pack: string; shortMedian: number; midMedian: number; midVsShort: number; midChannels: number }[];
     revival: { title: string; category: string; pastMax: number; past300k: number; recentChannels: number }[];
+    /** 작은 채널 반복 반응 — 구독 1만 이하인데 영상이 자주 10만을 넘는 채널 · 두 곳 이상에서 같이 터진 소재 */
+    small?: { channels: { channel: string; pack: string; subscribers: number; medianViews: number; hits: string; repeats: string; top: string | null }[]; topics: string[] } | null;
   };
 };
 
@@ -331,7 +334,7 @@ async function gatherBriefInput(): Promise<BriefInput> {
   const creditsBy = new Map(castCredits.map((c) => [c.name, (c.credits as unknown as PersonCredit[]) ?? []]));
 
   const month = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }));
-  const [outlookAll, packs, keywords, pastSame, schedule, upcoming, pb] = await Promise.all([
+  const [outlookAll, packs, keywords, pastSame, schedule, upcoming, pb, small] = await Promise.all([
     categoryOutlook().catch(() => [] as PackOutlook[]),
     packHeat().catch(() => [] as BriefPackInput[]),
     hotKeywords().catch(() => [] as BriefInput['keywords']),
@@ -339,6 +342,7 @@ async function gatherBriefInput(): Promise<BriefInput> {
     getSchedule().catch(() => []),
     upcomingReleases().catch(() => []),
     getPlaybook().catch(() => null),
+    getSmall().catch(() => null),
   ]);
 
   const [similar, personNews, workNews, google] = await Promise.all([
@@ -379,6 +383,20 @@ async function gatherBriefInput(): Promise<BriefInput> {
             })),
           formats: pb.formats.slice(0, 8).map((f) => ({ pack: f.pack, shortMedian: f.short.median, midMedian: f.mid.median, midVsShort: f.midVsShort, midChannels: f.mid.channels })),
           revival: pb.revival.slice(0, 12).map((r) => ({ title: r.title, category: r.categoryLabel, pastMax: r.pastMax, past300k: r.past300k, recentChannels: r.recentChannels })),
+          small: small
+            ? {
+                channels: small.channels.slice(0, 12).map((c) => ({
+                  channel: c.name,
+                  pack: c.pack,
+                  subscribers: c.subscribers,
+                  medianViews: c.medianViews,
+                  hits: `${c.videos}편 중 ${c.hits}편 10만+`,
+                  repeats: [...c.works.map((w) => `${w.title} ${w.n}`), ...c.words.map((w) => `${w.word} ${w.n}`)].join(' · '),
+                  top: c.tops[0]?.title.slice(0, 70) ?? null,
+                })),
+                topics: small.topics.map((t) => `${t.word} (채널 ${t.channels}곳 · ${t.videos}편)`),
+              }
+            : null,
         }
       : undefined,
     keywords,
@@ -466,7 +484,7 @@ const SCHEMA = {
       properties: {
         benchmarks: {
           type: 'array',
-          description: '형식·구성을 가져올 양산형 채널 3~5개 (자료 playbook.mass 에서 — 같은 팩에 여럿이면 하나만)',
+          description: '형식·구성을 가져올 양산형 채널 3~5개 (자료 playbook.mass · playbook.small 에서 — 같은 팩에 여럿이면 하나만)',
           items: {
             type: 'object',
             additionalProperties: false,
@@ -650,7 +668,7 @@ const SYSTEM = `너는 한국 유튜브 쇼츠 채널 운영자를 돕는 트렌
 - 계절: 오늘 날짜 기준 시기(날씨·명절·수능·연말·시상식 등)와 작년 이맘때 터진 영상을 엮어 계절 소재를 낸다.
 - 공개 예정: 곧 공개되거나 막 시작한 작품 중 뜰 것을 골라, 지금 미리 준비할 것을 낸다.
 - 구글 급상승 중 유튜브 데이터에 아직 약한 소재를 골라 선점 기회로 낸다.
-- 플레이북: playbook.mass(구독 8만 이하 양산형 채널 — 지금 알고리즘이 밀어주는 자리, layout=썸네일로 본 화면 구성: insta 인스타형(흰 배경 캡션) · titlebar 일반형(검은 제목바) · full 풀화면 · split 위아래 분할 · text 글·캡처 · talk 인물 토크 · ai · ranking, rankChange=지난 기록(보통 어제) 대비 순위 변화 — "new" 는 상위권에 새로 들어온 채널이라 새로 뜬 카테고리·템플릿 신호로 짚는다)에서 형식·구성을 가져올 채널과 바꿀 한 가지(템플릿을 바꾼다면 playbook.templates 에서 그 팩에 잘 나오는 구성으로), playbook.formats 로 구성 차별화(미드폼), playbook.revival 로 부활 작품, 기회판 하위·꺾인 카테고리로 갈아탈 곳을 낸다.
+- 플레이북: playbook.mass(구독 8만 이하 양산형 채널 — 지금 알고리즘이 밀어주는 자리, layout=썸네일로 본 화면 구성: insta 인스타형(흰 배경 캡션) · titlebar 일반형(검은 제목바) · full 풀화면 · split 위아래 분할 · text 글·캡처 · talk 인물 토크 · ai · ranking, rankChange=지난 기록(보통 어제) 대비 순위 변화 — "new" 는 상위권에 새로 들어온 채널이라 새로 뜬 카테고리·템플릿 신호로 짚는다)에서 형식·구성을 가져올 채널과 바꿀 한 가지(playbook.small 은 구독 1만 이하인데 영상이 자주 10만을 넘는 작은 채널 — 채널 힘이 아니라 소재·형식이 통한 증거라 벤치마킹 1~2개는 여기서 고르고, small.topics(두 곳 이상에서 같이 터진 소재)는 키워드·유망 근거로 쓴다. 템플릿을 바꾼다면 playbook.templates 에서 그 팩에 잘 나오는 구성으로), playbook.formats 로 구성 차별화(미드폼), playbook.revival 로 부활 작품, 기회판 하위·꺾인 카테고리로 갈아탈 곳을 낸다.
 
 ${PLAYBOOK_RULES}
 
