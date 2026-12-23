@@ -61,7 +61,7 @@ const STOP = new Set(
     '최고 최초 충격 실제 실제로 모두 모든 정말 너무 이런 저런 그런 이게 그게 저게 이걸 그걸 하면 되는 되면 같은 다른 우리 내가 나는 네가 그냥 다시 바로 아직 이미 ' +
     '오늘 어제 내일 요즘 최근 마지막 처음 하나 ㅋㅋ ㅋㅋㅋ ㅋㅋㅋㅋ ㅋㅋㅋㅋㅋ 추천 추천영상 구독 좋아요 한국 하이라이트 명장면 결말 리뷰 몰아보기 알고 보니 본 된 한 할 때 수 것 왜 더 안 못 잘 ' +
     '만든 만에 나온 나오는 보는 보면 남자 여자 웃긴 재밌는 유머 이슈 꿀잼 일상 정도 이후 당시 과거 현재 생각 장면 대한 위해 통해 vs feat full ep ' +
-    '연기 아이돌 멤버 맴버 배우 여배우 선수 가수 감독 드라마 영화 예능 애니 만화 경기 방송 무대 사진 이야기 방법 사실 등장 공개 상황 모습').split(' ')
+    '연기 아이돌 멤버 맴버 배우 여배우 선수 가수 감독 드라마 영화 예능 애니 만화 경기 방송 무대 사진 이야기 방법 사실 등장 공개 상황 모습 행동 능력 연출 정리 결과 순위 연구 연구로 밝혀진 의외로 의외의 놀라운 엄청난 대단한 특별한 완벽한 이상한 무서운 귀여운 미친 숨겨진 유일한').split(' ')
 );
 
 /** 제목의 말들 (해시태그 포함, 한 영상에서 같은 말은 한 번) */
@@ -69,6 +69,8 @@ export function titleWords(title: string): string[] {
   const out = new Set<string>();
   for (const raw of title.toLowerCase().replace(/https?:\S+/g, ' ').split(/[^0-9a-z가-힣]+/)) {
     if (raw.length < 2 || raw.length > 15 || /^\d+[a-z가-힣]?$/.test(raw) || STOP.has(raw)) continue;
+    // 「충격적인 · 사랑스러운」 같은 꾸밈말은 소재가 아니다
+    if (/(적인|적으로|스러운|스럽게)$/.test(raw)) continue;
     if (/^(shorts?|short|youtube|kpop|fyp|viral|video|reels|the|and|for|with|you)$/.test(raw)) continue;
     out.add(raw);
   }

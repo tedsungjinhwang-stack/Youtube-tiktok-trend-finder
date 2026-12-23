@@ -17,7 +17,6 @@ import { refreshChannelLang } from './lang';
 import { refreshSources } from './sources';
 import { getSmall } from './small';
 import { getPersons } from './persons';
-import { refreshTrend, TREND_KEY } from '@/lib/mychannels/trend';
 
 /** 저장본(key)이 이 시간보다 오래됐나 */
 async function older(key: string, hours: number): Promise<boolean> {
@@ -35,7 +34,7 @@ async function onceADay(key: string, fn: () => Promise<unknown>): Promise<unknow
 
 export type PrecomputeReport = { ms: number; done: { name: string; ms: number }[]; skipped: string[]; errors: string[] };
 
-/** only='hot' — 매시간 수집 직후(9분)에는 터진 영상, 5시간마다 작은 채널 반복 반응 · 인물선점, 하루 한 번 내 채널 하락 진단 (6시간 작업은 이미 시간이 꽉 차 있다). only='sources' — 원본 채널 레이더만 (손으로 바로 채울 때). 그 밖(6시간마다)에는 나머지 무거운 집계 */
+/** only='hot' — 매시간 수집 직후(9분)에는 터진 영상, 그리고 5시간마다 작은 채널 반복 반응 · 인물선점 · 원본 채널 · 황금키워드 (6시간 작업은 이미 시간이 꽉 차 있다). only='sources' — 원본 채널 레이더만 (손으로 바로 채울 때). 그 밖(6시간마다)에는 나머지 무거운 집계 */
 export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sources' }): Promise<PrecomputeReport> {
   const t0 = Date.now();
   const out: PrecomputeReport = { ms: 0, done: [], skipped: [], errors: [] };
@@ -45,9 +44,7 @@ export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sourc
     ['channel-lang', () => onceADay('radar:channel-lang', refreshChannelLang)],
     // 가벼운 것(각 10초 안팎)을 먼저 — 무거운 셋(플레이북 · 기회판 · 종합 분석 자료)이 길어지면 뒤에 둔 게
     // 시간이 모자라 매번 건너뛰어졌다 (11/15 뒤로 원본 순위 · 황금키워드가 안 바뀜)
-    // 원본 채널 레이더 (스케치 원본 · 유튜브 예능 — 짜깁기 채널이 어느 원본을 잘라 올리나)
-    ['sources', () => refreshSources()],
-    ['golden', () => refreshGolden()],
+    // 원본 채널 레이더 · 황금키워드는 매시간 작업(extra)이 대신 한다 — 12/23 에 이 작업이 276초로 한도(300초)에 가까워져 덜어 냈다
     ['playbook', () => getPlaybook({ force: true })],
     // 한국어·전체를 한 번에 (같은 집계)
     ['outlook', () => categoryOutlook({ force: true })],
@@ -61,8 +58,9 @@ export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sourc
     : [
         ['small', async () => (await older('radar:small:v1', 5)) && getSmall({ force: true })],
         ['persons', async () => (await older('radar:persons:v1', 5)) && getPersons({ force: true })],
-        // 내 채널 하락 진단 — 하루 한 번 (YouTube API 만 쓴다)
-        ['my-trend', async () => (await older(TREND_KEY, 20)) && refreshTrend()],
+        // 원본 채널 레이더 (스케치 원본 · 유튜브 예능 — 짜깁기 채널이 어느 원본을 잘라 올리나)
+        ['sources', async () => (await older('radar:sources', 5)) && refreshSources()],
+        ['golden', async () => (await older('radar:golden', 5)) && refreshGolden()],
       ];
   const steps: [string, () => Promise<unknown>][] =
     o.only === 'hot'
