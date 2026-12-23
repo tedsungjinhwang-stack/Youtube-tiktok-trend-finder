@@ -4,8 +4,6 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { kstLocalToISO, isoToKstLocal, tomorrowKstLocal, kstShort } from '@/lib/kst';
 import { DashboardSummary } from './dashboard-summary';
-import { TrendChip, TrendPanel, useTrend } from './trend';
-import type { TrendRow } from '@/lib/mychannels/verdict';
 import { platformStyle } from '@/lib/platform-style';
 import { channelHref } from '@/lib/channel-url';
 import {
@@ -159,8 +157,6 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
    * '운영'은 수창 전이 아닌 전부 (수창 완료 + 미확인) — 미확인을 빼면 검증 안 된 기존 채널이 사라진다.
    */
   const [monFilter, setMonFilter] = useState<MonetizationFilter>('all');
-  // 하락 진단은 유튜브 탭에서만
-  const trend = useTrend(group === 'youtube');
   // 전체 현황의 「수창 전 채널」 칸에서 ?view=pre 로 넘어오면 그 탭으로 연다
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get('view');
@@ -817,8 +813,6 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
           showSchedule={!isThreads}
         />}
 
-      {group === 'youtube' && shown.length > 0 && <TrendPanel trend={trend} ids={shown.map((c) => c.id)} />}
-
       <main className="flex flex-col">
         {/* 일괄 작업 툴바 — 채널 1개 이상 선택 시 노출 */}
         {bulkIds.size > 0 && (
@@ -1024,7 +1018,6 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
                         isThreads={isThreads}
                         colCount={colCount}
                         last={last}
-                        trend={trend.board?.rows.find((r) => r.id === c.id)}
                         isExpanded={isExpanded}
                         checked={bulkIds.has(c.id)}
                         onCheck={() => toggleBulk(c.id)}
@@ -1082,7 +1075,6 @@ function DashRow({
   isThreads,
   colCount,
   last,
-  trend,
   isExpanded,
   checked,
   onCheck,
@@ -1104,8 +1096,6 @@ function DashRow({
   isThreads: boolean;
   colCount: number;
   last?: ScheduledVideo;
-  /** 하락 진단 (유튜브만) */
-  trend?: TrendRow;
   isExpanded: boolean;
   checked: boolean;
   onCheck: () => void;
@@ -1317,9 +1307,6 @@ function DashRow({
           ) : (
             <span className="text-muted-foreground/50">—</span>
           )}
-          <div className="mt-1.5">
-            <TrendChip row={trend} />
-          </div>
         </td>
         {isThreads ? (
           <>

@@ -132,6 +132,9 @@ async function computePersons(): Promise<PersonRow[]> {
   });
 }
 
+/** 이름이 낱말의 처음에 올 때만 — 「열정이랑」 속의 '정이랑' 은 사람이 아니다 (「송 혜교」처럼 띄어 쓴 건 맞는 것으로) */
+const wordStart = (name: string) => '(^|[^가-힣A-Za-z0-9])' + [...name.replace(/\s/g, '')].map((c) => c.replace(/[^가-힣A-Za-z0-9]/, '.')).join('\\s*');
+
 /**
  * 인물 이름이 제목에 나온 옛날 100만+ 영상 — 한국어 제목, 석 달 넘은 것만.
  * 두 글자 이름(공유 · 수지 · 하하)은 보통 낱말과 겹쳐서 해시태그(#공유)로 쓴 것만 센다.
@@ -149,10 +152,12 @@ export async function pastScenes(list: { id: number; name: string }[]): Promise<
       SELECT id, title, views, "publishedAt", "channelName" AS channel, "isShorts", replace(title, ' ', '') AS t
       FROM "PastHit" WHERE title ~ '[가-힣]' AND "publishedAt" < NOW() - INTERVAL '90 days'
     ), m AS (
-      SELECT p.pid, h.* FROM h JOIN unnest(${long.map((p) => p.id)}::int[], ${long.map((p) => p.name.replace(/\s/g, ''))}::text[]) AS p(pid, name) ON strpos(h.t, p.name) > 0
+      SELECT p.pid, h.* FROM h JOIN unnest(${long.map((p) => p.id)}::int[], ${long.map((p) => p.name.replace(/\s/g, ''))}::text[], ${long.map((p) => wordStart(p.name))}::text[]) AS p(pid, name, re) ON strpos(h.t, p.name) > 0 AND h.title ~ p.re
       UNION ALL
       SELECT p.pid, h.* FROM h JOIN unnest(${two.map((p) => p.id)}::int[], ${two.map((p) => p.name.replace(/\s/g, ''))}::text[]) AS p(pid, name)
         ON strpos(h.title, '#' || p.name) > 0 AND h.title ~ ('#' || p.name || '($|[^가-힣A-Za-z0-9])')
+          -- 「#공유」는 대개 '공유하기' — 배우 이야기인 게 드러날 때만
+          AND (p.name <> '공유' OR h.title ~ '배우|드라마|영화|도깨비|김고은|부산행|커피프린스|커피 프린스')
     ), r AS (
       SELECT m.*, COUNT(*) OVER (PARTITION BY pid)::int AS total, ROW_NUMBER() OVER (PARTITION BY pid ORDER BY views DESC) AS rn FROM m
     )

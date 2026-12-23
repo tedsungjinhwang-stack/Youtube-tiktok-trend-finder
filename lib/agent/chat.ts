@@ -64,7 +64,6 @@ const SYSTEM = `너는 「새로이 대시보드」의 데이터 도우미다. �
 - radar:brief: 마지막 AI 종합 분석 결과 (result 안에 요약 · 카테고리 · 키워드 · 플레이북 · 오늘 할 일). radar:brief-input: 그 분석에 넣은 자료(인물 · 작품 · 키워드 · 팩 열기 · 공개 예정 …).
 - radar:golden: 황금키워드 (네이버 검색수 ÷ 7일 쇼츠 수). radar:sources: 원본 채널 레이더 (스케치 원본 · 유튜브 예능 — 짜깁기 클립 수 · 조회 · 24시간 증가).
 - radar:insight:<화면>:…: 탭별 AI 분석 결과 (예: radar:insight:rising:3d:all, radar:insight:hot:hot:shorts:24). radar:pack-plan: 팩별 검색어 계획. radar:remix:<영상 id>: 「다르게 만들기」 새 기획 3개.
-- mychannels:trend:v1: 내 유튜브 채널 하락 진단 — rows[](name, verdict {key: only_me 나만 하락 · both 같이 하락 · market 팩 전체 하락 · idle 업로드 쉼 · up 나만 상승 · ok · few 자료 부족, why, rel 같은 팩 대비}, mine 영상 중앙값 전→최근, market, changes, best, worst, peerHits 같은 팩에서 통하는 영상). mychannels:history:v1: 내 채널 총 조회 하루 기록.
 - radar:last-collect · radar:last-maint · radar:last-precompute: 수집기 · 정비 · 미리 계산 마지막 결과.
 - radar:airing:<날짜> · radar:season:<날짜> · radar:upcoming:<날짜>: 편성 · 시즌 · 공개 예정. google-rss-history:KR: 구글 급상승 기록.
 path 로 안쪽만 꺼낼 수 있다 (예: ["rising"], ["result","todo"]). 배열은 앞 40개까지만 온다.
