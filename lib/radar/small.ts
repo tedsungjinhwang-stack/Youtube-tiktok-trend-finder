@@ -191,7 +191,8 @@ export function summarizeSmall(
       const top = vs.reduce((a, b) => (b.views > a.views ? b : a));
       return { word, channels: m.size, videos: vs.length, names: [...m.keys()].map((id) => nameOf.get(id)!), top: { id: top.id, title: top.title, views: top.views } };
     })
-    .filter((t) => t.channels >= 2 && t.videos >= 3)
+    // 세 편뿐이면 대개 「분위기 · 선수들 · 습관」처럼 우연히 겹친 말이다 — 12/23 결과에서 진짜 소재는 거의 7편 이상이었다
+    .filter((t) => t.channels >= 2 && t.videos >= 4)
     .sort((a, b) => b.channels - a.channels || b.videos - a.videos)
     .slice(0, 12);
   const packs = new Map<string, number>();
