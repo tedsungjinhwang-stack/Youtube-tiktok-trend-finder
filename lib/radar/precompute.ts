@@ -54,14 +54,21 @@ export async function runPrecompute(o: { deadline: number; only?: 'hot' | 'sourc
     // 위 둘의 저장본을 읽으니 마지막에
     ['brief-input', () => getBriefInput({ force: true })],
   ];
+  // 1·7·13·19시(UTC)는 1분 뒤에 6시간 작업이 시작한다 — 작은 DB 에서 겹치지 않게 곁들인 계산은 다음 시간으로 미룬다
+  const busyHour = new Date().getUTCHours() % 6 === 1;
+  const extra: [string, () => Promise<unknown>][] = busyHour
+    ? []
+    : [
+        ['small', async () => (await older('radar:small:v1', 5)) && getSmall({ force: true })],
+        ['persons', async () => (await older('radar:persons:v1', 5)) && getPersons({ force: true })],
+        // 내 채널 하락 진단 — 하루 한 번 (YouTube API 만 쓴다)
+        ['my-trend', async () => (await older(TREND_KEY, 20)) && refreshTrend()],
+      ];
   const steps: [string, () => Promise<unknown>][] =
     o.only === 'hot'
       ? [
           ['hot', () => refreshHotList()],
-          ['small', async () => (await older('radar:small:v1', 5)) && getSmall({ force: true })],
-          ['persons', async () => (await older('radar:persons:v1', 5)) && getPersons({ force: true })],
-          // 내 채널 하락 진단 — 하루 한 번 (YouTube API 만 쓴다)
-          ['my-trend', async () => (await older(TREND_KEY, 20)) && refreshTrend()],
+          ...extra,
         ]
       : o.only === 'sources' ? [['sources', () => refreshSources()]] : all;
   for (const [name, fn] of steps) {
