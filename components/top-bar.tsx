@@ -20,12 +20,12 @@ const allTabs = [
 ];
 
 /**
- * 꿀통레이더·에셋 채널은 2026-12-24 부터 PC(D:\\radar-local)에서 돈다 — Supabase 무료 한도(500MB·월 5GB) 초과.
- * 웹에서는 두 탭을 빼고, PC 판(NEXT_PUBLIC_RADAR_LOCAL=1)은 레이더 쪽 탭만 여기서 열고 나머지는 웹으로 보낸다.
+ * 꿀통레이더·에셋 채널·폴더는 2026-12-24 부터 PC(D:\\radar-local)에서 돈다 — Supabase 무료 한도(500MB·월 5GB) 초과.
+ * 웹에서는 세 탭을 빼고, PC 판(NEXT_PUBLIC_RADAR_LOCAL=1)은 레이더 쪽 탭만 여기서 열고 나머지는 웹으로 보낸다.
  */
 const LOCAL = process.env.NEXT_PUBLIC_RADAR_LOCAL === '1';
 const LOCAL_TABS = ['/radar', '/channels', '/folders'];
-const PC_ONLY = ['/radar', '/channels'];
+const PC_ONLY = ['/radar', '/channels', '/folders'];
 const ONLINE = 'https://saeroi-dashboard.vercel.app';
 const urlOf = (href: string) => (LOCAL && !LOCAL_TABS.includes(href) ? `${ONLINE}${href}` : href);
 const tabs = LOCAL ? allTabs : allTabs.filter((t) => !PC_ONLY.includes(t.href));
