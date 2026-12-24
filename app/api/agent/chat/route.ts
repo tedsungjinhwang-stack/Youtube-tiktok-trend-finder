@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RADAR_ON_PC } from '@/components/moved-to-pc';
 import { runAgent, type AgentEvent } from '@/lib/agent/chat';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,8 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
+  // 웹에서는 뺀 기능 (2026-12-24) — PC 판에서만 답한다
+  if (RADAR_ON_PC) return Response.json({ ok: false, error: '웹에서는 AI 채팅을 쓰지 않습니다' }, { status: 404 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success || parsed.data.messages[parsed.data.messages.length - 1].role !== 'user') {
     return Response.json({ ok: false, error: '질문 형식이 맞지 않습니다' }, { status: 400 });
