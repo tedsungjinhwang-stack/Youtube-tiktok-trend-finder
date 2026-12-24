@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import type { RadarData } from '@/lib/radar/types';
 import { getRadarData } from '@/lib/radar/works';
 import { RadarClient } from './radar-client';
+import { MovedToPc, RADAR_ON_PC } from '@/components/moved-to-pc';
 
 export const dynamic = 'force-dynamic';
 // 화면의 서버 액션(편성표·황금키워드 등 외부 조회)도 이 시간 안에서 돈다
@@ -19,6 +20,7 @@ const EMPTY: RadarData = {
 
 /** 꿀통레이더 — 수집기(lib/radar/collect)가 모은 감시 채널 영상과 작품 인식(lib/radar/match)으로 */
 export default async function Page() {
+  if (RADAR_ON_PC) return <MovedToPc path="/radar" />;
   const folders = await prisma.folder
     .findMany({
       where: { channels: { some: { platform: 'YOUTUBE' } } },

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { ChannelsClient, type SummaryRow } from './channels-client';
+import { MovedToPc, RADAR_ON_PC } from '@/components/moved-to-pc';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic';
  * 폴더를 펼칠 때 그 폴더 채널만 가져온다.
  */
 export default async function ChannelsPage() {
+  if (RADAR_ON_PC) return <MovedToPc path="/channels" />;
   const [summary, folders] = await Promise.all([safeSummary(), safeFolders()]);
 
   return (
