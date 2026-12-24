@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { FOLDER_SEED } from './seed-list';
 import { FoldersToolbar } from './folders-toolbar';
 import { FolderRow } from './folder-row';
+import { MovedToPc, RADAR_ON_PC } from '@/components/moved-to-pc';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,7 @@ async function loadFolders(): Promise<FolderRowData[]> {
 }
 
 export default async function FoldersPage() {
+  if (RADAR_ON_PC) return <MovedToPc path="/folders" />;
   const folders = await loadFolders();
 
   return (
