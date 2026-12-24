@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 /** 테마 저장 키. layout.tsx 의 선(先)적용 스크립트와 같은 값을 써야 한다. */
 export const THEME_KEY = 'saeroi-toss-theme';
 
-const tabs = [
+const allTabs = [
   { href: '/', label: '전체 현황', match: ['/'] },
   { href: '/channel-dashboard', label: '유튜브', match: ['/channel-dashboard', '/my-schedule'] },
   { href: '/instagram-dashboard', label: '인스타', match: ['/instagram-dashboard', '/shopping-dashboard'] },
@@ -19,6 +19,17 @@ const tabs = [
   { href: '/stock', label: '소재창고' },
   { href: '/folders', label: '폴더' },
 ];
+
+/**
+ * 꿀통레이더·에셋 채널은 2026-12-24 부터 PC(D:\\radar-local)에서 돈다 — Supabase 무료 한도(500MB·월 5GB) 초과.
+ * 웹에서는 두 탭을 빼고, PC 판(NEXT_PUBLIC_RADAR_LOCAL=1)은 레이더 쪽 탭만 여기서 열고 나머지는 웹으로 보낸다.
+ */
+const LOCAL = process.env.NEXT_PUBLIC_RADAR_LOCAL === '1';
+const LOCAL_TABS = ['/radar', '/channels', '/folders'];
+const PC_ONLY = ['/radar', '/channels'];
+const ONLINE = 'https://saeroi-dashboard.vercel.app';
+const urlOf = (href: string) => (LOCAL && !LOCAL_TABS.includes(href) ? `${ONLINE}${href}` : href);
+const tabs = LOCAL ? allTabs : allTabs.filter((t) => !PC_ONLY.includes(t.href));
 
 export function TopBar() {
   const pathname = usePathname();
@@ -52,13 +63,13 @@ export function TopBar() {
       style={{ background: 'var(--header-bg)', borderColor: 'var(--line)' }}
     >
       <Link
-        href="/"
+        href={urlOf('/')}
         className="flex shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-tight"
       >
         <span className="grid h-6 shrink-0 place-items-center rounded-md bg-brand px-1.5 text-[12px] font-black text-brand-foreground">
           새로이
         </span>
-        <span className="hidden sm:inline">대시보드</span>
+        <span className="hidden sm:inline">{LOCAL ? '레이더 (PC)' : '대시보드'}</span>
       </Link>
 
       {/* 모바일: 가로 스크롤 가능. 데스크탑: 그대로 */}
@@ -68,7 +79,7 @@ export function TopBar() {
           return (
             <Link
               key={t.href}
-              href={t.href}
+              href={urlOf(t.href)}
               aria-current={active ? 'page' : undefined}
               className={
                 'shrink-0 rounded-[10px] px-3 py-[7px] font-bold theme-fade ' +
