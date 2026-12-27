@@ -35,6 +35,7 @@ type Channel = {
   platform: string;
   category: string | null;
   profile?: string | null;
+  phone?: string | null;
   url?: string | null;
   /** 수익창출 상태 'PRE_MONETIZATION' | 'MONETIZED' | 'UNKNOWN' */
   monetizationStatus?: string | null;
@@ -84,6 +85,8 @@ export function OverviewClient() {
         platform: ch.platform,
         category: ch.category,
         profile: ch.profile ?? null,
+        // 인스타·네이버클립은 폰으로 올린다 → 카드에 어느 폰인지 같이 적는다
+        phone: g === 'shopping' || g === 'naverclip' ? ch.phone ?? null : null,
         url: ch.url ?? null,
         monetizationStatus: ch.monetizationStatus ?? null,
         lastScheduledAt: future[0]?.scheduledAt ?? null,
