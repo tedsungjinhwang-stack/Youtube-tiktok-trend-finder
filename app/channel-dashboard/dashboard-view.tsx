@@ -602,6 +602,7 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
         platform: c.platform,
         category: c.category,
         profile: c.profile,
+        phone: groupByPhone ? c.phone : null,
         url: c.url,
         monetizationStatus: c.monetizationStatus,
         lastScheduledAt: future[0]?.scheduledAt ?? null,

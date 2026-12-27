@@ -12,6 +12,8 @@ export type SummaryChannel = {
   category: string | null;
   /** 스레드 멀티로그인 프로필 (없을 수 있음) */
   profile?: string | null;
+  /** 이 계정을 올리는 폰 이름 (인스타·네이버클립만 채운다) */
+  phone?: string | null;
   /** 채널/계정 주소. 있으면 이름을 눌러 새 창으로 연다 */
   url?: string | null;
   /** 수익창출 상태 'PRE_MONETIZATION' | 'MONETIZED' | 'UNKNOWN'. 수창 전은 어느 목록에서든 따로 뒤에 */
@@ -197,6 +199,11 @@ export function DashboardSummary({
               ? `마지막 예약 ${kstShort(c.lastScheduledAt)}`
               : '예약된 영상 없음'}
           </span>
+          {c.phone?.trim() && (
+            <span className="block truncate text-[11.5px] font-semibold text-[color:var(--text-quaternary)]">
+              폰 {c.phone.trim()}
+            </span>
+          )}
         </span>
         <span
           className="shrink-0 rounded-[9px] px-2 py-1 text-[12.5px] font-extrabold"
