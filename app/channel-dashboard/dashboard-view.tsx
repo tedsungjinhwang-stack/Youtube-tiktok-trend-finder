@@ -94,6 +94,20 @@ function byProfile(
   return a.name.localeCompare(b.name, 'ko');
 }
 
+/** 폰별로 묶기. 폰 미지정은 뒤로, 같은 폰 안의 순서는 그대로 둔다. */
+function byPhone(
+  a: { phone: string | null; monetizationStatus?: string | null },
+  b: { phone: string | null; monetizationStatus?: string | null }
+): number {
+  const mon = byMonetization(a, b);
+  if (mon !== 0) return mon;
+  const pa = a.phone?.trim() ?? '';
+  const pb = b.phone?.trim() ?? '';
+  if (!pa !== !pb) return pa ? -1 : 1;
+  // '2번' 이 '10번' 앞에 오도록 숫자를 숫자로 비교
+  return pa.localeCompare(pb, 'ko', { numeric: true });
+}
+
 type MyChannel = {
   id: string;
   name: string;
@@ -150,6 +164,8 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
    * 체크 / 채널 / 카테고리 / 소재 / 예약영상 / 예약일시 / 상태 = 7
    */
   const isThreads = group === 'threads';
+  // 인스타·네이버클립은 폰 하나에 계정 여러 개를 넣어 올린다 → 폰별로 묶어 보여 준다
+  const groupByPhone = group === 'shopping' || group === 'naverclip';
   const colCount = 7;
   const [channels, setChannels] = useState<MyChannel[]>([]);
   /**
@@ -162,7 +178,9 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
     const v = new URLSearchParams(window.location.search).get('view');
     if (v === 'pre' || v === 'operating') setMonFilter(v);
   }, []);
-  const shown = channels.filter((c) => matchesMonetizationFilter(c, monFilter));
+  const filtered = channels.filter((c) => matchesMonetizationFilter(c, monFilter));
+  // API 순서는 수창 상태가 먼저라, 같은 폰 계정이 붙도록 여기서 다시 정렬한다
+  const shown = groupByPhone ? [...filtered].sort(byPhone) : filtered;
   const preCount = channels.filter(isPreMonetization).length;
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
   const [todoist, setTodoist] = useState<TodoistStatus>({ connected: false });
@@ -809,6 +827,7 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
       {shown.length > 0 && <DashboardSummary
           channels={summaryChannels}
           unit={unit}
+          sortLabel={groupByPhone ? '폰별' : undefined}
           showPublished={isThreads}
           showSchedule={!isThreads}
         />}
@@ -972,11 +991,15 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
                   const last = sorted[0];
                   const isExpanded = selectedChannelId === c.id;
                   const prev = shown[idx - 1];
-                  // 스레드는 플랫폼이 하나뿐이라 프로필로 묶는다.
+                  // 스레드는 플랫폼이 하나뿐이라 프로필로, 인스타·네이버클립은 폰으로 묶는다.
                   // 수창 전은 같은 플랫폼/프로필이라도 따로 묶어서 맨 아래 덩어리로 떨어지게 한다.
                   const bandOf = (x: MyChannel) =>
                     (isPreMonetization(x) ? '수창전|' : '') +
-                    (isThreads ? (x.profile?.trim() || '') : (x.platform ?? 'YOUTUBE'));
+                    (isThreads
+                      ? x.profile?.trim() || ''
+                      : groupByPhone
+                        ? x.phone?.trim() || ''
+                        : x.platform ?? 'YOUTUBE');
                   const band = bandOf(c);
                   const showHeader = !prev || bandOf(prev) !== band;
                   const countInGroup = shown.filter((x) => bandOf(x) === band).length;
@@ -997,7 +1020,9 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
                               />
                               {isThreads
                                 ? c.profile?.trim() || '프로필 미지정'
-                                : PLATFORM_LABEL[(c.platform ?? 'YOUTUBE') as Platform]}{' '}
+                                : groupByPhone
+                                  ? c.phone?.trim() || '폰 미지정'
+                                  : PLATFORM_LABEL[(c.platform ?? 'YOUTUBE') as Platform]}{' '}
                               · {countInGroup}
                               {unit}
                               {isPreMonetization(c) && (
@@ -1289,7 +1314,7 @@ function DashRow({
                     onSave={(v) => onUpdate(c.id, { email: v } as Partial<MyChannel>)}
                   />
                   <ContactRow
-                    icon="전화"
+                    icon={c.platform === 'INSTAGRAM' || c.platform === 'NAVER_CLIP' ? '폰' : '전화'}
                     value={c.phone}
                     placeholder="핸드폰"
                     onSave={(v) => onUpdate(c.id, { phone: v } as Partial<MyChannel>)}

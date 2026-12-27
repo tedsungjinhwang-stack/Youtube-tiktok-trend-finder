@@ -105,6 +105,7 @@ export function DashboardSummary({
   channels,
   unit = '채널',
   showSortLabel = true,
+  sortLabel = '플랫폼별',
   showPublished = false,
   showSchedule = true,
   compact = false,
@@ -114,6 +115,8 @@ export function DashboardSummary({
   unit?: string;
   /** 하단 '플랫폼별 · 임박한 순' 라벨 (아래에 테이블이 있을 때만 의미 있음) */
   showSortLabel?: boolean;
+  /** 아래 테이블을 무엇으로 묶었는지 — '플랫폼별' | '폰별' */
+  sortLabel?: string;
   /** '최근 발행한 글' 섹션 (스레드처럼 발행 링크를 관리하는 그룹) */
   showPublished?: boolean;
   /**
@@ -370,7 +373,7 @@ export function DashboardSummary({
       {/* 정렬 라벨 — 아래 테이블이 있을 때만 */}
       {showSortLabel && (
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
-        <span className="text-[color:var(--text-quaternary)]">플랫폼별 · 임박한 순</span>
+        <span className="text-[color:var(--text-quaternary)]">{sortLabel} · 임박한 순</span>
         <span className="text-[12px] font-semibold text-[color:var(--text-faint)]">
           오늘 {kstTodayLabel()} KST · 총 {channels.length}{unit}
         </span>
