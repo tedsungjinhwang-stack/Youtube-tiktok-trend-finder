@@ -3,9 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-
-/** 테마 저장 키. layout.tsx 의 선(先)적용 스크립트와 같은 값을 써야 한다. */
-export const THEME_KEY = 'saeroi-toss-theme';
+import { THEME_KEY } from '@/lib/theme';
 
 const allTabs = [
   { href: '/', label: '전체 현황', match: ['/'] },
@@ -14,6 +12,7 @@ const allTabs = [
   { href: '/tiktok-dashboard', label: '틱톡' },
   { href: '/naverclip-dashboard', label: '네이버클립' },
   { href: '/threads-dashboard', label: '스레드' },
+  { href: '/coupang', label: '쿠팡' },
   { href: '/trends', label: '트렌드' },
   { href: '/radar', label: '꿀통레이더' },
   { href: '/channels', label: '에셋 채널' },

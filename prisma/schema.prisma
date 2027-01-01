@@ -534,3 +534,135 @@ model RadarHot {
   @@id([format, win, videoId])
   @@index([format, win, rate])
 }
+
+// ─────────────── 쿠팡 탭 ───────────────
+
+/// 쿠팡 판매 옵션. 엑셀을 올리면 옵션 ID 로 자동 생기고, 원가·재고·별점은 직접 적는다.
+model CoupangProduct {
+  optionId    String    @id
+  productName String    @default("")
+  optionName  String    @default("")
+  /// 개당 매입원가 / 개당 물류비(입출고·배송)
+  unitCost    Int       @default(0)
+  logistics   Int       @default(0)
+  /// 판매수수료 %(VAT 별도). null 이면 설정의 기본값
+  feeRate     Float?
+  /// null = 재고를 아직 안 적음
+  stock       Int?
+  stockAt     DateTime?
+  targetRoas  Int?
+  /// 별점 개수 [5점, 4점, 3점, 2점, 1점]. 빈 배열 = 안 적음
+  stars       Int[]     @default([])
+  hidden      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+}
+
+/// 하루 × 옵션 실적. 판매 파일과 광고 파일이 각자 자기 칸만 채운다.
+model CoupangDaily {
+  date        DateTime @db.Date
+  optionId    String
+  qty         Int      @default(0)
+  cancelQty   Int      @default(0)
+  gross       Int      @default(0)
+  cancel      Int      @default(0)
+  coupon      Int      @default(0)
+  /// 광고비는 보고서 그대로(VAT 별도)
+  adSpend     Int      @default(0)
+  adSales     Int      @default(0)
+  clicks      Int      @default(0)
+  impressions Int      @default(0)
+
+  @@id([date, optionId])
+}
+
+/// 하루 × 옵션 × 검색 키워드 광고 실적
+model CoupangKeyword {
+  date        DateTime @db.Date
+  optionId    String
+  keyword     String
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  adSpend     Int      @default(0)
+  adSales     Int      @default(0)
+
+  @@id([date, optionId, keyword])
+}
+
+/// 어느 날짜의 어떤 자료가 들어왔는지 — 빠진 날을 알려 주기 위함
+model CoupangImport {
+  /// 'sales' | 'ads'
+  kind      String
+  date      DateTime @db.Date
+  rows      Int      @default(0)
+  fileName  String   @default("")
+  /// 'file' = 직접 올린 파일, 'pc' = PC 수집. 하루가 끝난 뒤 올린 파일은 PC 수집이 덮어쓰지 않는다
+  source    String   @default("file")
+  createdAt DateTime @default(now())
+
+  @@id([kind, date])
+}
+
+/// 체험단·쿠폰·부자재처럼 파일에 없는 비용
+model CoupangExpense {
+  id        String   @id @default(cuid())
+  date      DateTime @db.Date
+  /// '체험단' | '쿠폰' | '부자재' | '기타'
+  kind      String
+  optionId  String?
+  amount    Int
+  memo      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+/// 사입 기록. ORDERED(입고 대기) → RECEIVED(입고 완료, 재고에 더함)
+model CoupangPurchase {
+  id         String    @id @default(cuid())
+  date       DateTime  @db.Date
+  optionId   String
+  qty        Int
+  unitCost   Int
+  status     String    @default("ORDERED")
+  receivedAt DateTime?
+  memo       String    @default("")
+  createdAt  DateTime  @default(now())
+
+  @@index([optionId])
+}
+
+/// 직접 적는 검색 순위. rank null = 순위 밖
+model CoupangRank {
+  date     DateTime @db.Date
+  optionId String
+  keyword  String
+  rank     Int?
+
+  @@id([date, optionId, keyword])
+}
+
+/// 쿠팡 광고에서 제외했다고 표시한 키워드
+model CoupangExcluded {
+  optionId  String
+  keyword   String
+  createdAt DateTime @default(now())
+
+  @@id([optionId, keyword])
+}
+
+/// 쿠팡 탭 기준값. 싱글톤 (id='default')
+model CoupangSetting {
+  id          String    @id @default("default")
+  feeRate     Float     @default(10.8)
+  payoutRate  Int       @default(90)
+  targetRoas  Int       @default(330)
+  reorderDays Int       @default(45)
+  adVat       Boolean   @default(true)
+  /// PC 수집 프로그램의 열쇠(SHA-256). 원래 값은 프로그램 파일에만 있다
+  pushKeyHash String?
+  pushAt      DateTime?
+  pushOk      Boolean?
+  pushNote    String    @default("")
+  updatedAt   DateTime  @default(now()) @updatedAt
+}
