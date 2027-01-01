@@ -40,8 +40,9 @@ export function BriefView() {
     let alive = true;
     fetch('/api/radar/brief')
       .then((r) => r.json())
-      .then((d: { brief: Brief | null; hasKey: boolean; job?: JobState | null }) => {
+      .then((d: { brief: Brief | null; hasKey: boolean; job?: JobState | null; error?: string }) => {
         if (!alive) return;
+        if (d.error) return setErr(d.error);
         setBrief(d.brief);
         setHasKey(d.hasKey);
         // 다른 탭·기기에서 시작한 분석이 아직 돌고 있으면 이어서 기다린다

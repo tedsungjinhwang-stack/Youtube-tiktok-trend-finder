@@ -3,9 +3,10 @@
 import { useEffect, useState, useTransition } from 'react';
 import { Pill } from '../../trends/ui';
 import { hotVideosAction, watchFoldersByNameAction } from '../actions';
+import { HOT_DEFAULT, type HotPreset } from '../menu';
 import type { HotResult, HotSort, HotVideo, HotWindow } from '@/lib/radar/queries';
 import { WorkChip } from './fix';
-import { Chip, Empty, StatusLine, Toggle, VideoThumb, ago, short } from './parts';
+import { Chip, Empty, StatusLine, Toggle, VideoThumb, ago, short, errText } from './parts';
 import { AiInsight } from './insight';
 import { RemixButton } from './remix';
 
@@ -27,23 +28,6 @@ const SORTS: { key: HotSort; label: string }[] = [
   { key: 'views', label: '조회수' },
   { key: 'latest', label: '최신' },
 ];
-
-export type HotPreset = {
-  title: string;
-  subtitle: string;
-  /** 이 채널팩들만 */
-  folders?: string[];
-  format?: 'shorts' | 'long';
-  sort?: HotSort;
-  window?: HotWindow;
-  /** 화면 위 안내 */
-  note?: string;
-};
-
-export const HOT_DEFAULT: HotPreset = {
-  title: '터진 영상',
-  subtitle: '감시 채널 전체에서 지금 조회가 빠르게 느는 영상 — 남들보다 먼저 보고 선점',
-};
 
 export function HotView({
   preset = HOT_DEFAULT,
@@ -97,7 +81,7 @@ export function HotView({
         setShown(40);
         setErr(null);
       } catch (e) {
-        if (alive) setErr((e as Error).message);
+        if (alive) setErr(errText(e));
       }
     });
     return () => {

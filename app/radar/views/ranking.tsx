@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Pill } from '../../trends/ui';
 import { rankingAction } from '../actions';
 import type { RankFormat, RankPeriod, RankingRow, VideoBrief } from '@/lib/radar/queries';
-import { Chip, Empty, FORMAT_LABEL, Spark, Toggle, VideoThumb, ago, channelAge, short } from './parts';
+import { Chip, Empty, FORMAT_LABEL, Spark, Toggle, VideoThumb, ago, channelAge, short, errText } from './parts';
 
 /**
  * 채널 순위 — pint 홈처럼 하루 조회수로 채널을 줄 세운다.
@@ -61,7 +61,7 @@ export function RankingView({
         setHistoryDays(r.historyDays);
         setErr(null);
       } catch (e) {
-        if (alive) setErr((e as Error).message);
+        if (alive) setErr(errText(e));
       } finally {
         if (alive) setLoaded(true);
       }

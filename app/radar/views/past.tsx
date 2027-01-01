@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Pill } from '../../trends/ui';
 import { pastHitsAction } from '../actions';
 import type { PastHitRow, PastQuery, PastResult } from '@/lib/radar/queries';
-import { Empty, VideoThumb, short } from './parts';
+import { Empty, VideoThumb, short, errText } from './parts';
 
 /**
  * 과거 트래픽 — 업로드가 30일 넘게 끊겨 정리한 채널의 100만+ 영상.
@@ -45,7 +45,7 @@ export function PastView() {
         setRows(r.rows);
         setErr(null);
       } catch (e) {
-        if (alive) setErr((e as Error).message);
+        if (alive) setErr(errText(e));
       }
     });
     return () => {

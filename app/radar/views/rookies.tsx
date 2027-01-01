@@ -14,7 +14,7 @@ import {
   restoreCandidateAction,
   rookiesInPacksAction,
 } from '../actions';
-import { Chip, Empty, FORMAT_LABEL, VideoThumb, ago, channelAge, short } from './parts';
+import { Chip, Empty, FORMAT_LABEL, VideoThumb, ago, channelAge, short, errText } from './parts';
 
 /**
  * 신규 발굴 — 아직 채널팩에 없는 '대박 신생' · '최근 잘 나옴' 채널.
@@ -53,7 +53,7 @@ export function RookiesView() {
         }
         if (alive) setErr(null);
       } catch (e) {
-        if (alive) setErr((e as Error).message);
+        if (alive) setErr(errText(e));
       }
     });
     return () => {
@@ -79,7 +79,7 @@ export function RookiesView() {
       setTab('new');
       refresh();
     } catch (e) {
-      setMsg('추가하지 못했습니다 — ' + (e as Error).message);
+      setMsg('추가하지 못했습니다 — ' + errText(e));
     }
   };
 
@@ -203,7 +203,7 @@ function CandidateCard({ r, folders, onDone }: { r: CandidateRow; folders: { id:
       await fn();
       onDone();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(errText(e));
     } finally {
       setBusy(false);
     }
@@ -454,7 +454,7 @@ function PlanView() {
     try {
       setPlan(await p);
     } catch (e) {
-      if ((e as Error).message !== 'cancelled') setErr((e as Error).message);
+      if ((e as Error).message !== 'cancelled') setErr(errText(e));
     } finally {
       setBusy(false);
     }
@@ -467,13 +467,13 @@ function PlanView() {
       .then((d: { plan: PackPlan | null; hasKey: boolean; job?: JobState | null }) => {
         if (!alive) return;
         setPlan(d.plan);
-        setHasKey(d.hasKey);
+        setHasKey(d.hasKey !== false);
         if (d.job?.status === 'running') {
           setStartedAt(Date.now() - sinceStart(d.job) * 1000);
           follow(waitForJob('/api/radar/pack-plan', pick, () => alive));
         }
       })
-      .catch((e) => alive && setErr((e as Error).message))
+      .catch((e) => alive && setErr(errText(e)))
       .finally(() => alive && setLoaded(true));
     return () => {
       alive = false;
