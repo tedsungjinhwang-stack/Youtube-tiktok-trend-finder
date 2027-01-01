@@ -15,7 +15,7 @@ import {
   seasonAction,
   speedAction,
 } from '../actions';
-import { Chip, Empty, EntryLegend, EntryLine, VideoThumb, ago, short } from './parts';
+import { Chip, Empty, EntryLegend, EntryLine, VideoThumb, ago, short, errText } from './parts';
 import { AiInsight } from './insight';
 
 /**
@@ -34,7 +34,7 @@ function useLoad<T>(load: () => Promise<T>): { data: T | null; err: string | nul
     let alive = true;
     load()
       .then((d) => alive && setData(d))
-      .catch((e) => alive && setErr((e as Error).message));
+      .catch((e) => alive && setErr(errText(e)));
     return () => {
       alive = false;
     };

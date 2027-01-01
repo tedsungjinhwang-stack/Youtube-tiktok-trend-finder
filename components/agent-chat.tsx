@@ -12,7 +12,8 @@ type Msg = { role: 'user' | 'assistant'; content: string; costKrw?: number; ms?:
 const STORE = 'agent-chat:v1';
 const EXAMPLES = ['오늘 하루 조회가 가장 많이 오른 채널팩 5개는?', '지금 터진 한국어 쇼츠 상위 10개 보여줘', '수창 전 채널 목록이랑 애드센스 계정 정리해줘'];
 
-export function AgentChat() {
+/** radarOnly = 웹 — 레이더 PC 가 답하므로 꿀통레이더 화면에서만 보인다 (내 채널·예약은 PC 에 옛 사본만 있어 예시에서 뺀다) */
+export function AgentChat({ radarOnly = false }: { radarOnly?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -48,7 +49,7 @@ export function AgentChat() {
     return () => clearInterval(id);
   }, [busy]);
 
-  if (pathname === '/login') return null;
+  if (pathname === '/login' || (radarOnly && pathname !== '/radar')) return null;
 
   const ask = async (q: string) => {
     const text = q.trim();
@@ -137,8 +138,8 @@ export function AgentChat() {
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
             {msgs.length === 0 && (
               <div className="space-y-2 text-[13px] text-muted-foreground">
-                <p className="font-semibold">감시 채널 · 영상 · 작품 · 내 채널 · 미리 계산한 집계를 직접 조회해서 답합니다. 예를 들면:</p>
-                {EXAMPLES.map((q) => (
+                <p className="font-semibold">감시 채널 · 영상 · 작품 · {!radarOnly && '내 채널 · '}미리 계산한 집계를 직접 조회해서 답합니다. 예를 들면:</p>
+                {EXAMPLES.slice(0, radarOnly ? 2 : 3).map((q) => (
                   <button key={q} onClick={() => ask(q)} className="block w-full rounded-xl px-3 py-2 text-left font-semibold hover:text-foreground" style={{ background: 'var(--chip)' }}>
                     {q}
                   </button>

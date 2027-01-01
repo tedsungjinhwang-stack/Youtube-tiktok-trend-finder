@@ -1,5 +1,5 @@
 /**
- * 롱폼 대시보드·꿀통레이더 글자판 자료 읽기.
+ * 롱폼 대시보드 자료 읽기.
  * PC 판은 수집기가 만든 파일(D:\radar-local\longform\out)을 그대로 읽고,
  * 웹은 PC 가 보내 둔 결과(TrendCache)만 읽는다 — 웹에서는 아무것도 수집·계산하지 않는다(2027-01-02).
  */
@@ -35,5 +35,3 @@ export async function readDetail(id: string): Promise<LfDetail | null> {
   const box = await file<Record<string, LfDetail>>(`detail/${shard(id)}`);
   return box?.[id] ?? null;
 }
-
-export const readRadarText = <T>() => row<T>('radar:web-text');

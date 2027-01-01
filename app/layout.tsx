@@ -51,8 +51,8 @@ export default function RootLayout({
         <TopBar />
         {/* 계획 사이드바는 전체 현황·유튜브·인스타·네이버클립에서만 (components/plan-sidebar) */}
         <AppShell>{children}</AppShell>
-        {/* 오른쪽 아래 AI 채팅 — PC 판에서만. 웹은 레이더 데이터가 PC 로 옮겨 가 답할 게 없어 뺐다 (2026-12-24) */}
-        {!RADAR_ON_PC && <AgentChat />}
+        {/* 오른쪽 아래 AI 채팅 — 웹에서는 꿀통레이더 화면에서만 (레이더 자료로 PC 가 답한다) */}
+        <AgentChat radarOnly={RADAR_ON_PC} />
         <script
           dangerouslySetInnerHTML={{
             __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}`,

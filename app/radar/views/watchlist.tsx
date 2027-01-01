@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { setFolderWatchedAction, watchlistAction } from '../actions';
 import type { WatchFolder, WatchlistResult } from '@/lib/radar/queries';
-import { Empty, StatusLine, short } from './parts';
+import { Empty, StatusLine, short, errText } from './parts';
 
 /**
  * 관심 목록 — 채널팩(에셋 채널 폴더)을 모아 두는 곳.
@@ -23,7 +23,7 @@ export function WatchlistView({ onRanking }: { onRanking: (folderId: string) => 
         setData(await watchlistAction());
         setErr(null);
       } catch (e) {
-        setErr((e as Error).message);
+        setErr(errText(e));
       }
     });
   useEffect(load, []);

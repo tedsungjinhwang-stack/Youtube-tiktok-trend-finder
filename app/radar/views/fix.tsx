@@ -15,7 +15,7 @@ import {
   unmatchVideoAction,
   workAliasesAction,
 } from '../actions';
-import { Chip, Empty, ago, short } from './parts';
+import { Chip, Empty, ago, short, errText } from './parts';
 
 /**
  * 작품 인식 직접 고치기.
@@ -467,7 +467,7 @@ export function MatchFixView() {
   const [data, setData] = useState<MatchAdmin | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<'guess' | 'learned' | 'blocked'>('guess');
-  const load = () => matchAdminAction().then(setData).catch((e) => setErr((e as Error).message));
+  const load = () => matchAdminAction().then(setData).catch((e) => setErr(errText(e)));
   useEffect(() => {
     load();
   }, []);

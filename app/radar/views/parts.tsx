@@ -7,6 +7,13 @@ import { ENTRY_HINT, ENTRY_LABEL, FRESH_LABEL, type EntryKey, type EntryVerdict 
 
 export { ago, short };
 
+/** 오류를 화면에 보일 말로 — 배포판은 서버 오류 글을 영어 안내로 바꾸므로, 우리가 적은 말(digest)이 있으면 그걸 쓴다 */
+export function errText(e: unknown): string {
+  const { digest, message } = e as { digest?: string; message?: string };
+  if (digest?.startsWith('PC:')) return digest.slice(3);
+  return !message || message.includes('Server Components') ? '잠시 뒤 다시 눌러 주세요' : message;
+}
+
 export function Chip({ children, tone = 'plain', title }: { children: React.ReactNode; tone?: 'plain' | 'amber' | 'green' | 'red' | 'brand'; title?: string }) {
   const style =
     tone === 'amber'

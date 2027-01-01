@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { RADAR_ON_PC } from '@/components/moved-to-pc';
 import { runAgent, type AgentEvent } from '@/lib/agent/chat';
+import { chatViaPc } from '@/lib/radar/viaPc';
+import { ON_WEB } from '@/lib/radar/webKey';
 
 export const dynamic = 'force-dynamic';
 // 도구를 여러 번 부르면 1~3분 — 함수 한도 안에서
@@ -19,8 +20,6 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
-  // 웹에서는 뺀 기능 (2026-12-24) — PC 판에서만 답한다
-  if (RADAR_ON_PC) return Response.json({ ok: false, error: '웹에서는 AI 채팅을 쓰지 않습니다' }, { status: 404 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success || parsed.data.messages[parsed.data.messages.length - 1].role !== 'user') {
     return Response.json({ ok: false, error: '질문 형식이 맞지 않습니다' }, { status: 400 });
@@ -28,9 +27,11 @@ export async function POST(req: Request) {
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (e: AgentEvent) => controller.enqueue(enc.encode(JSON.stringify(e) + '\n'));
+      const send = (e: AgentEvent | object) => controller.enqueue(enc.encode(JSON.stringify(e) + '\n'));
       try {
-        await runAgent({ history: parsed.data.messages, page: parsed.data.page ?? null, send });
+        // 레이더 자료는 PC 에 있다 — 웹에서는 PC 가 답한 것을 받아 그대로 흘려보낸다
+        if (ON_WEB) for await (const e of chatViaPc(parsed.data)) send(e);
+        else await runAgent({ history: parsed.data.messages, page: parsed.data.page ?? null, send });
       } catch (e) {
         send({ type: 'error', message: (e as Error).message.slice(0, 300) });
       } finally {
