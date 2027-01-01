@@ -20,6 +20,7 @@ import {
   GROUP_LABEL,
   GROUP_PLATFORMS,
   GROUP_UNIT,
+  PHONE_GROUPS,
   type DashboardGroup,
 } from '@/lib/todoist-groups';
 
@@ -164,8 +165,8 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
    * 체크 / 채널 / 카테고리 / 소재 / 예약영상 / 예약일시 / 상태 = 7
    */
   const isThreads = group === 'threads';
-  // 인스타·네이버클립은 폰 하나에 계정 여러 개를 넣어 올린다 → 폰별로 묶어 보여 준다
-  const groupByPhone = group === 'shopping' || group === 'naverclip';
+  // 폰 하나에 계정 여러 개를 넣어 올리는 그룹 → 폰별로 묶어 보여 준다
+  const groupByPhone = PHONE_GROUPS.includes(group);
   const colCount = 7;
   const [channels, setChannels] = useState<MyChannel[]>([]);
   /**
@@ -716,8 +717,8 @@ export function DashboardView({ group }: { group: DashboardGroup }) {
             placeholder="프로필"
             className="h-9 rounded-lg border border-input bg-[color:var(--surface-input)] px-2.5 text-[13px]"
           />
-          {/* 틱톡은 같은 영상을 함께 올리는 짝이라 별도 채널이 아니라 칸으로 붙인다 */}
-          {!isThreads && (
+          {/* 같은 영상을 함께 올리는 틱톡이 있으면 칸으로 붙여 둔다 (틱톡 탭 자신은 뺀다) */}
+          {!isThreads && group !== 'tiktok' && (
             <input
               value={newTiktok}
               onChange={(e) => setNewTiktok(e.target.value)}
@@ -1459,20 +1460,6 @@ function DashRow({
                   </option>
                 ))}
               </select>
-              {/* 여러 대시보드에 보이는 플랫폼(TikTok)은 Todoist 귀속을 직접 지정 */}
-              {(c.platform ?? 'YOUTUBE') === 'TIKTOK' && (
-                <select
-                  value={c.todoistGroup ?? 'youtube'}
-                  onChange={(e) =>
-                    onUpdate(c.id, { todoistGroup: e.target.value } as Partial<MyChannel>)
-                  }
-                  title={`이 ${unit}의 Todoist 태스크가 들어갈 프로젝트`}
-                  className="col-span-2 h-8 rounded border bg-background px-2 text-sm"
-                >
-                  <option value="youtube">Todoist: 유튜브</option>
-                  <option value="shopping">Todoist: 인스타</option>
-                </select>
-              )}
               <input
                 value={c.name}
                 onChange={(e) => onUpdate(c.id, { name: e.target.value } as Partial<MyChannel>)}
@@ -1507,13 +1494,15 @@ function DashRow({
                     placeholder="프로필 (로그인 계정 구분용)"
                     className="col-span-4 h-8 rounded border bg-background px-2 text-sm"
                   />
-                  <input
-                    value={c.tiktokUrl ?? ''}
-                    onChange={(e) => onUpdate(c.id, { tiktokUrl: e.target.value } as Partial<MyChannel>)}
-                    onBlur={(e) => onUpdate(c.id, { tiktokUrl: e.target.value } as Partial<MyChannel>)}
-                    placeholder="같이 올리는 틱톡 (@핸들)"
-                    className="col-span-4 h-8 rounded border bg-background px-2 text-sm"
-                  />
+                  {c.platform !== 'TIKTOK' && (
+                    <input
+                      value={c.tiktokUrl ?? ''}
+                      onChange={(e) => onUpdate(c.id, { tiktokUrl: e.target.value } as Partial<MyChannel>)}
+                      onBlur={(e) => onUpdate(c.id, { tiktokUrl: e.target.value } as Partial<MyChannel>)}
+                      placeholder="같이 올리는 틱톡 (@핸들)"
+                      className="col-span-4 h-8 rounded border bg-background px-2 text-sm"
+                    />
+                  )}
                 </>
               )}
             </div>

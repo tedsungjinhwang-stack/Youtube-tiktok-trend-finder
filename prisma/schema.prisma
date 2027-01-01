@@ -332,8 +332,8 @@ model MyChannel {
   name               String
   /// 대분류 플랫폼: 'YOUTUBE' | 'TIKTOK' | 'INSTAGRAM' | 'FACEBOOK' | 'THREADS' | 'NAVER_CLIP'
   platform           String               @default("YOUTUBE")
-  /// 소속 대시보드/Todoist 그룹: 'youtube' | 'shopping' | 'threads'.
-  /// 플랫폼으로 자동 결정되지만 TikTok 은 양쪽 대시보드에 보이므로 이 값으로 Todoist 귀속을 정함.
+  /// 소속 대시보드/Todoist 그룹: 'youtube' | 'shopping'(인스타) | 'tiktok' | 'naverclip' | 'threads'.
+  /// 읽을 때는 lib/todoist-groups.ts 의 resolveGroup 을 거친다 (별칭·기본값 처리).
   todoistGroup       String               @default("youtube")
   category           String?
   url                String?
@@ -426,6 +426,9 @@ model TodoistConfig {
   /// 인스타 대시보드용 (칼럼 이름의 shopping 은 예전 '쇼핑쇼츠' 시절 이름)
   shoppingProjectId    String?
   shoppingProjectName  String    @default("인스타")
+  /// 틱톡 대시보드용
+  tiktokProjectId      String?
+  tiktokProjectName    String    @default("틱톡")
   /// 네이버클립 대시보드용
   naverclipProjectId   String?
   naverclipProjectName String    @default("네이버클립")

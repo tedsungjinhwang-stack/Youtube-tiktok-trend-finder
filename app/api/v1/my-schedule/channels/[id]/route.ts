@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { syncMyChannel, unsyncMyChannel } from '@/lib/google/calendar';
 import { isMonetizationStatus } from '@/lib/monetization';
-import { normalizeGroupInput } from '@/lib/todoist-groups';
+import { defaultGroupForPlatform, normalizeGroupInput } from '@/lib/todoist-groups';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +43,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (typeof body.isActive === 'boolean') data.isActive = body.isActive;
   const group = normalizeGroupInput(body.todoistGroup);
   if (group) data.todoistGroup = group;
+  // 플랫폼을 바꾸면 그룹도 따라간다 — 안 그러면 탭은 옮겨졌는데 전체 현황은 옛 그룹에 남는다
+  else if (data.platform) data.todoistGroup = defaultGroupForPlatform(data.platform);
   const updated = await prisma.myChannel.update({ where: { id }, data });
   // 채널명 변경 또는 활성 상태 변경 → 캘린더 동기화
   if (data.name !== undefined || data.isActive !== undefined || data.todoistGroup !== undefined) {

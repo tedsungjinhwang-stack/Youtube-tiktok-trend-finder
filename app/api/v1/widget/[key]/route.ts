@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
  */
 const KEY_SERVICE = 'WIDGET_KEY_HASH';
 /** 위젯 탭. 스레드는 예약을 안 써서 뺀다 */
-const GROUPS: DashboardGroup[] = ['youtube', 'shopping', 'naverclip'];
+const GROUPS: DashboardGroup[] = ['youtube', 'shopping', 'tiktok', 'naverclip'];
 /** 그룹마다 따로 센다 — 한 번에 뽑으면 하루 수십 개씩 나가는 유튜브가 인스타 글을 밀어낸다 */
 const POSTS_PER_GROUP = 12;
 const HEADERS = {
