@@ -18,6 +18,7 @@ import {
   GROUP_LABEL,
   GROUP_PATH,
   GROUP_UNIT,
+  PHONE_GROUPS,
   resolveGroup,
   type DashboardGroup,
 } from '@/lib/todoist-groups';
@@ -48,6 +49,7 @@ type Channel = {
 const GROUP_MARK: Record<DashboardGroup, { mark: string; bg: string; fg: string }> = {
   youtube: { mark: 'Y', bg: 'var(--plat-youtube-bg)', fg: 'var(--plat-youtube-fg)' },
   shopping: { mark: 'I', bg: 'var(--plat-instagram-bg)', fg: 'var(--plat-instagram-fg)' },
+  tiktok: { mark: 'T', bg: 'var(--plat-tiktok-bg)', fg: 'var(--plat-tiktok-fg)' },
   naverclip: { mark: 'N', bg: 'var(--plat-naver-bg)', fg: 'var(--plat-naver-fg)' },
   threads: { mark: '@', bg: 'var(--plat-threads-bg)', fg: 'var(--plat-threads-fg)' },
 };
@@ -85,8 +87,8 @@ export function OverviewClient() {
         platform: ch.platform,
         category: ch.category,
         profile: ch.profile ?? null,
-        // 인스타·네이버클립은 폰으로 올린다 → 카드에 어느 폰인지 같이 적는다
-        phone: g === 'shopping' || g === 'naverclip' ? ch.phone ?? null : null,
+        // 폰으로 올리는 그룹은 카드에 어느 폰인지 같이 적는다
+        phone: PHONE_GROUPS.includes(g) ? ch.phone ?? null : null,
         url: ch.url ?? null,
         monetizationStatus: ch.monetizationStatus ?? null,
         lastScheduledAt: future[0]?.scheduledAt ?? null,

@@ -177,9 +177,13 @@ export async function POST(req: Request) {
   const normalizedGroup = normalizeGroupInput(todoistGroup) ?? defaultGroupForPlatform(normalizedPlatform);
   try {
     // 이름 중복 체크 (대소문자 무시). 비어있으면 패스 (YouTube 가 자동 채움)
+    // 같은 플랫폼 안에서만 본다 — 인스타와 틱톡은 같은 핸들을 쓰는 계정이 있다
     if (trimmedName) {
       const existing = await prisma.myChannel.findFirst({
-        where: { name: { equals: trimmedName, mode: 'insensitive' } },
+        where: {
+          name: { equals: trimmedName, mode: 'insensitive' },
+          platform: normalizedPlatform,
+        },
       });
       if (existing) {
         return NextResponse.json(
