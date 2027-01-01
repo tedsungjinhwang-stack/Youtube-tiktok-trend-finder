@@ -15,17 +15,19 @@ const allTabs = [
   { href: '/coupang', label: '쿠팡' },
   { href: '/trends', label: '트렌드' },
   { href: '/radar', label: '꿀통레이더' },
+  { href: '/longform', label: '롱폼 대시보드' },
   { href: '/channels', label: '에셋 채널' },
   { href: '/folders', label: '폴더' },
 ];
 
 /**
  * 꿀통레이더·에셋 채널·폴더는 2026-12-24 부터 PC(D:\\radar-local)에서 돈다 — Supabase 무료 한도(500MB·월 5GB) 초과.
- * 웹에서는 세 탭을 빼고, PC 판(NEXT_PUBLIC_RADAR_LOCAL=1)은 레이더 쪽 탭만 여기서 열고 나머지는 웹으로 보낸다.
+ * PC 판(NEXT_PUBLIC_RADAR_LOCAL=1)은 레이더 쪽 탭만 여기서 열고 나머지는 웹으로 보낸다.
+ * 웹의 꿀통레이더(글자만)·롱폼 대시보드는 PC 가 보내 둔 결과만 읽는다 — 웹에서는 수집·계산을 하지 않는다 (2027-01-02).
  */
 const LOCAL = process.env.NEXT_PUBLIC_RADAR_LOCAL === '1';
-const LOCAL_TABS = ['/radar', '/channels', '/folders'];
-const PC_ONLY = ['/radar', '/channels', '/folders'];
+const LOCAL_TABS = ['/radar', '/longform', '/channels', '/folders'];
+const PC_ONLY = ['/channels', '/folders'];
 const ONLINE = 'https://saeroi-dashboard.vercel.app';
 const urlOf = (href: string) => (LOCAL && !LOCAL_TABS.includes(href) ? `${ONLINE}${href}` : href);
 const tabs = LOCAL ? allTabs : allTabs.filter((t) => !PC_ONLY.includes(t.href));
