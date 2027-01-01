@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
-import { TopBar, THEME_KEY } from '@/components/top-bar';
+import { TopBar } from '@/components/top-bar';
+import { THEME_KEY } from '@/lib/theme';
 import { AppShell } from '@/components/plan-sidebar';
 import { AgentChat } from '@/components/agent-chat';
 import { RADAR_ON_PC } from '@/components/moved-to-pc';
@@ -28,7 +29,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ko" className="dark">
+    <html lang="ko" className="dark" suppressHydrationWarning>
       <head>
         {/*
           저장해 둔 테마를 페인트 전에 적용한다. body 렌더 뒤에 붙이면
